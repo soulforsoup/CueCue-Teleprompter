@@ -103,6 +103,33 @@ test("imports Word documents as plain prompter text", async ({ page }) => {
 	expect(html).not.toMatch(/<img|<h1|marker/);
 });
 
+// Drops a file on the text editor, like from a folder.
+async function drop(page, name, type, bytes) {
+	return page.evaluate(([name, type, bytes]) => {
+		const transfer = new DataTransfer();
+		transfer.items.add(new File([new Uint8Array(bytes)], name, { type }));
+		const send = (event) => document.getElementById("prompt").dispatchEvent(
+			new DragEvent(event, { dataTransfer: transfer, bubbles: true, cancelable: true }));
+		send("dragover");
+		const hinted = document.getElementById("dropHint").checkVisibility();
+		send("drop");
+		return hinted;
+	}, [name, type, [...bytes]]);
+}
+
+test("imports files dropped on the page", async ({ page }) => {
+	await open(page);
+	const file = require("fs").readFileSync(path.join(__dirname, "fixtures/speech.docx"));
+	expect(await drop(page, "speech.docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document", file)).toBe(true);
+	await expect(page.locator("#scriptTitle")).toHaveText("speech");
+	await expect(page.locator("#dropHint")).toBeHidden();
+	expect(await content(page)).toContain("<p><strong>Opening — 开场</strong></p>");
+	expect(await storedScripts(page)).toHaveLength(1);
+	// Pictures are still for the text editor.
+	expect(await drop(page, "a.png", "image/png", Buffer.from("x"))).toBe(false);
+	expect(await storedScripts(page)).toHaveLength(1);
+});
+
 test("imports text, and refuses other files", async ({ page }) => {
 	await open(page);
 	const messages = [];
@@ -174,4 +201,27 @@ test("inserts an equation", async ({ page }) => {
 	await page.click(".tox-dialog button:has-text('Insert')");
 	await expect(page.locator("#prompt math mfrac")).toHaveCount(1);
 	expect(await content(page)).toContain("<mfrac>");
+});
+
+test("prompting starts from any line of a long paragraph", async ({ page }) => {
+	await open(page, [{ name: "Long", data: "<p>" + Array.from({ length: 300 }, (_, i) => "word" + i).join(" ") + "</p>" }]);
+	const box = page.locator("#promptcontainer");
+	for (const top of [300, 777, 1500]) {
+		// The first word that's more than half in view.
+		const expected = await box.evaluate((el, top) => {
+			el.scrollTop = top;
+			const text = el.querySelector("p").firstChild;
+			const range = document.createRange();
+			return text.data.split(" ").find((word) => {
+				const start = (text.data + " ").indexOf(word + " ");
+				range.setStart(text, start);
+				range.setEnd(text, start + word.length);
+				const rect = range.getBoundingClientRect();
+				return (rect.top + rect.bottom) / 2 > el.getBoundingClientRect().top;
+			});
+		}, top);
+		const start = await page.evaluate(() => scriptManager.getStart());
+		const text = await box.evaluate((el) => el.querySelector("p").textContent.replace(/\s/g, ""));
+		expect(text.slice(start).startsWith(expected)).toBe(true);
+	}
 });

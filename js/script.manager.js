@@ -458,10 +458,8 @@ var scriptManager = (function() {
         });
     }
 
-    function importFiles(event) {
-        var input = event.target,
-            files = Array.from(input.files),
-            failed = [],
+    function importFiles(files) {
+        var failed = [],
             imported = [];
         if (files.length)
             toast("Importing\u2026");
@@ -486,7 +484,6 @@ var scriptManager = (function() {
                 });
             });
         }, Promise.resolve()).then(function() {
-            input.value = ""; // Allows importing the same file again.
             renderList();
             if (imported.length) {
                 open(imported[imported.length - 1].id);
@@ -495,6 +492,55 @@ var scriptManager = (function() {
             if (failed.length)
                 window.alert("These files could not be imported: " + failed.join(", ") + ".\nOnly Word (.docx), .txt and .html files without a password are supported. Save older Word documents (.doc) as .docx first.");
         });
+    }
+
+    // Files can be dropped anywhere on the page.
+    function initDrop() {
+        var timer;
+
+        function hide() {
+            clearTimeout(timer);
+            $id("dropHint").hidden = true;
+        }
+
+        // Pictures go into the script, so those are for the text editor.
+        function isForUs(event) {
+            var items = Array.from(event.dataTransfer ? event.dataTransfer.items : []).filter(function(item) {
+                return item.kind === "file";
+            });
+            return items.length ? !items.every(function(item) {
+                return item.type.startsWith("image/");
+            }) : !!event.dataTransfer && Array.from(event.dataTransfer.types).includes("Files");
+        }
+
+        function canImport() {
+            return editor && !document.querySelector("dialog[open], .tox-dialog, #framecontainer.open");
+        }
+
+        function onDrag(event) {
+            if (!isForUs(event))
+                return;
+            // Otherwise the browser would leave the page to open the file.
+            event.preventDefault();
+            event.stopPropagation();
+            event.dataTransfer.dropEffect = canImport() ? "copy" : "none";
+            $id("dropHint").hidden = !canImport();
+            // It repeats while the files are over the page, and not all browsers tell when they leave.
+            clearTimeout(timer);
+            timer = setTimeout(hide, 600);
+        }
+
+        window.addEventListener("dragenter", onDrag, true);
+        window.addEventListener("dragover", onDrag, true);
+        window.addEventListener("drop", function(event) {
+            hide();
+            if (!isForUs(event))
+                return;
+            event.preventDefault();
+            event.stopPropagation();
+            if (canImport())
+                importFiles(Array.from(event.dataTransfer.files));
+        }, true);
     }
 
     /* Dialogs */
@@ -712,7 +758,12 @@ var scriptManager = (function() {
             if (editor)
                 $id("importInput").click();
         };
-        $id("importInput").onchange = importFiles;
+        $id("importInput").onchange = function() {
+            var files = Array.from(this.files);
+            this.value = ""; // Allows importing the same file again.
+            importFiles(files);
+        };
+        initDrop();
         $id("saveScript").onclick = saveNow;
         $id("downloadScript").onclick = function() {
             download(current.id);
@@ -783,6 +834,9 @@ var scriptManager = (function() {
         },
         getContent: function() {
             return editor ? editor.getContent() : "";
+        },
+        getStart: function() {
+            return editor ? editor.getStart() : 0;
         },
         isReady: function() {
             return !!editor;

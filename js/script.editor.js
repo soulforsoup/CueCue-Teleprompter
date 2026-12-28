@@ -44,6 +44,51 @@ var scriptEditor = (function() {
             box.scrollTop += rect.bottom - view.bottom + margin;
     }
 
+    // The number of characters, without spaces, before the line at the top of the view.
+    // The prompter begins there.
+    function getStart(body) {
+        var top = body.parentElement.getBoundingClientRect().top,
+            walker = document.createTreeWalker(body, NodeFilter.SHOW_TEXT),
+            range = document.createRange(),
+            count = 0,
+            node, low, high, middle, probe, rect;
+        // Lines with more than a half in view.
+        function isInView(rect) {
+            return (rect.top + rect.bottom) / 2 > top;
+        }
+        function countUntil(end) {
+            return node.data.slice(0, end).replace(/[\s\uFEFF]/g, "").length;
+        }
+        if (body.parentElement.scrollTop <= 0)
+            return 0;
+        while ((node = walker.nextNode())) {
+            range.selectNodeContents(node);
+            rect = range.getBoundingClientRect();
+            if (rect.height && rect.bottom > top) {
+                low = 0;
+                high = node.length;
+                while (low < high) {
+                    middle = (low + high) >> 1;
+                    // Spaces where a line wraps may not have a size. The next character tells.
+                    probe = middle;
+                    do {
+                        range.setStart(node, probe);
+                        range.setEnd(node, probe + 1);
+                        rect = range.getBoundingClientRect();
+                    } while (!rect.height && ++probe < high);
+                    if (probe === high || isInView(rect))
+                        high = middle;
+                    else
+                        low = probe + 1;
+                }
+                if (low < node.length)
+                    return count + countUntil(low);
+            }
+            count += countUntil(node.length);
+        }
+        return count;
+    }
+
     // Scripts written with the previous editor (CKEditor 4) were stored with its
     // internal wrappers and attributes. Turn those back into plain HTML.
     function cleanLegacyHTML(html) {
@@ -428,6 +473,9 @@ var scriptEditor = (function() {
                     editor.undoManager.clear();
                     editor.undoManager.add();
                     editor.mode.set(readOnly ? "readonly" : "design");
+                },
+                getStart: function() {
+                    return getStart(editor.getBody());
                 },
                 countWords: function() {
                     return editor.plugins.wordcount.body.getWordCount();

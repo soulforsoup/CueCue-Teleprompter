@@ -103,10 +103,16 @@ body {
 .prompt {
 	z-index: 10;
 	position: relative;
-	padding: 100vh 0px 100vh 0px;
+	/* Starts with the first line in the middle. */
+	padding: 50vh 0px 100vh 0px;
 	top: 0px;
 	will-change: transform;
 	word-wrap: break-word;
+}
+
+/* Read at the bottom: it starts there. As tall as #overlayFocus. */
+.readBottom {
+	padding-top: calc(100vh - 1.8em);
 }
 
 #overlayFocus {

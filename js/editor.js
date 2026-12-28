@@ -83,6 +83,7 @@
         spacingChosen = false,      // False until line spacing is set in this version.
         styleId = themes.DEFAULT_ID,
         controlsTimer = null,
+        waiting = null,             // Commands for a prompter that's still loading.
         abandoned = false;          // True after a factory reset: nothing may be saved.
 
     function $id(id) {
@@ -302,7 +303,10 @@
         scriptManager.save();
         try {
             saveSettings();
-            dataManager.setItem(SESSION_KEY, JSON.stringify({ html: encodeURIComponent(scriptManager.getContent()) }));
+            dataManager.setItem(SESSION_KEY, JSON.stringify({
+                html: encodeURIComponent(scriptManager.getContent()),
+                start: scriptManager.getStart()
+            }));
         } catch (err) {
             window.alert("There isn't enough space in this browser's storage to prompt this script. Delete old scripts or large images and try again.");
             return false;
@@ -332,6 +336,7 @@
         }
         prompting = true;
         inFrame = here;
+        waiting = [];
         scriptManager.closeList();
         $id("prompterControls").hidden = false;
         $id("prompterControls").classList.toggle("external", !here);
@@ -351,6 +356,7 @@
     function stopPrompting() {
         if (!prompting)
             return;
+        waiting = null;
         broadcast({ request: command.close });
         prompting = false;
         prompterWindow = null;
@@ -456,18 +462,28 @@
     function focusPrompter() {
         if (document.activeElement)
             document.activeElement.blur();
-        if (inFrame)
+        // Until it's loaded, the keys are taken here.
+        if (inFrame && !waiting)
             $id("teleprompterframe").focus();
         else if (prompterWindow)
             prompterWindow.focus();
     }
 
-    function broadcast(message) {
+    // "except" is the prompter that already did it.
+    function broadcast(message, except) {
+        // Still loading: do it as soon as it can.
+        if (waiting) {
+            waiting.push(message);
+            return;
+        }
         // Pages opened straight from a disk don't have an origin.
         var origin = location.protocol === "file:" ? "*" : location.origin;
-        if (inFrame)
+        if (inFrame && $id("teleprompterframe").contentWindow !== except)
             $id("teleprompterframe").contentWindow.postMessage(message, origin);
-        if (prompterWindow && !prompterWindow.closed)
+        // One of them pauses or resumes, and tells the other.
+        if (message.request === command.togglePlay && inFrame)
+            return;
+        if (prompterWindow && !prompterWindow.closed && prompterWindow !== except)
             prompterWindow.postMessage(message, origin);
     }
 
@@ -479,6 +495,15 @@
         if (prompting && message && message.status) {
             // With two prompters, follow the one in this window.
             if (event.source === (inFrame ? $id("teleprompterframe").contentWindow : prompterWindow)) {
+                if (waiting) {
+                    var messages = waiting;
+                    waiting = null;
+                    messages.forEach(function(earlier) {
+                        broadcast(earlier);
+                    });
+                    if (inFrame)
+                        focusPrompter();
+                }
                 showStatus(message.status);
                 if (message.status.active)
                     showControls();
@@ -491,7 +516,7 @@
             stopPrompting();
         // There's nothing to keep in sync with a single prompter.
         else if (message.request !== command.iSync && message.request !== command.sync || inFrame && prompterWindow)
-            broadcast(message);
+            broadcast(message, message.others ? event.source : null);
     });
 
     function initPrompting() {
@@ -595,7 +620,8 @@
             var key = event.key.toLowerCase();
             if (KEYS[key]) {
                 event.preventDefault();
-                broadcast({ request: KEYS[key] });
+                if (KEYS[key] !== command.togglePlay || !event.repeat)
+                    broadcast({ request: KEYS[key] });
             } else
                 broadcast({ request: command.anchor, data: key });
         }

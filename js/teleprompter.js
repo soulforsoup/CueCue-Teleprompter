@@ -28,7 +28,9 @@
     // Global objects
     var settings, session, prompt, pointer, overlay, overlayFocus, motion, editor, timer, clock;
     // Global variables
-    var unit, x, velocity, sensitivity, speedMultip, relativeLimit, steps, play, timeoutStatus, invertedWheel, focus, promptStyleOption, flipV, flipH, fontSize, promptWidth, focusHeight, promptHeight, previousPromptHeight, screenHeight, previousScreenHeight, screenWidth, previousVerticalDisplacementCorrector, domain, debug, closing, cap, syncDelay;
+    var unit, x, velocity, sensitivity, speedMultip, relativeLimit, steps, play, timeoutStatus, invertedWheel, focus, promptStyleOption, flipV, flipH, fontSize, promptWidth, focusHeight, promptHeight, previousPromptHeight, screenHeight, previousScreenHeight, screenWidth, previousVerticalDisplacementCorrector, startPadding, previousStartPadding, domain, debug, closing, cap, syncDelay,
+        ready = false, // Set up, at the start of the script.
+        started = false; // Moving, or about to because of a key.
 
     // Enums
     var command = Object.freeze({
@@ -168,6 +170,7 @@
                 document.querySelector("#overlay").classList.add("hide");
                 break;
         }
+        prompt.classList.toggle("readBottom", focus === 2);
         // Set flip and styles to values from settings.
         setFlips();
         themes.apply( promptStyleOption, document.getElementById("promptcontainer") );
@@ -184,34 +187,70 @@
         touchOverlay.addEventListener( "pointermove", pointerMove );
 
         keepScreenOn();
+        placeAtStart();
+        ready = true;
         setInterval(sendStatus, 250, false);
+        // The editor waits for this to pass on the keys pressed meanwhile.
+        sendStatus(false);
 
         // Wait a moment to prevent possible asynchronic CSS issues.
         window.setTimeout( function() {
-            setScreenHeight();
-            setPromptHeight();
-            // If flipped vertically, set start at inverted top.
-            if (flipV) {
-                animate(0,-promptHeight+screenHeight);
+            if (!started) {
+                setScreenHeight();
+                setPromptHeight();
+                placeAtStart();
             }
 
-            // Save current screen position related settings for when resize and screen rotation ocurrs.
-            previousPromptHeight = promptHeight;
-            previousScreenHeight = screenHeight;
-            previousScreenHeight = screenHeight;
-            previousVerticalDisplacementCorrector = focusVerticalDisplacementCorrector();
-            
-            // Sync prompter positions to smallest at start.
-            syncPrompters();
-
             window.setTimeout( function() {
-                // Begin animation at i speed.
-                for (var i=0; i<2; i++)
-                    increaseVelocity();
-                instaSync();
+                // Unless it was already started by hand.
+                if (started)
+                    return;
+                startMoving();
+                resumeAnimation();
             },transitionDelays*4.2);
 
         }, 750);
+    }
+
+    function placeAtStart() {
+        setPromptHeight();
+        // If flipped vertically, set start at inverted top.
+        var distance = getStartDistance();
+        setCurrPosStill(clampPosition(flipV ? -promptHeight+screenHeight+distance : -distance));
+        rememberSizes();
+    }
+
+    // From the first line to the one at the top of the editor, which is told by the
+    // number of characters before it, without spaces.
+    function getStartDistance() {
+        var left = session.start,
+            walker = document.createTreeWalker(prompt, NodeFilter.SHOW_TEXT),
+            node, i;
+        if (!(left > 0))
+            return 0;
+        while ((node = walker.nextNode())) {
+            for (i = 0; i < node.length; i++)
+                if (!/[\s\uFEFF]/.test(node.data[i]) && left-- === 0)
+                    return getCharacter(node, i).top-startPadding;
+        }
+        return promptHeight;
+    }
+
+    // Used to find the place again when the screen or the script change size.
+    function rememberSizes() {
+        previousPromptHeight = promptHeight;
+        previousScreenHeight = screenHeight;
+        previousStartPadding = startPadding;
+        previousVerticalDisplacementCorrector = focusVerticalDisplacementCorrector();
+    }
+
+    // The speed it starts with, when it isn't moving yet.
+    function startMoving() {
+        started = true;
+        if (velocity === 0) {
+            x = 2;
+            updateVelocity();
+        }
     }
 
     function updateDatamanager() {
@@ -237,6 +276,7 @@
         promptWidth = settings.data.promptWidth;
         prompt.style.setProperty("--line-spacing", settings.data.lineSpacing || 1.1);
         prompt.style.setProperty("--break-spacing", settings.data.breakSpacing || 1.1);
+        prompt.innerHTML = decodeURIComponent(session.html);
         // If updating font, update it and resync
         if (oldFontSize !== fontSize)
             updateFont();
@@ -247,7 +287,6 @@
             onResize();
             window.setTimeout(onResize, transitionDelays*1.1);
         }
-        prompt.innerHTML = decodeURIComponent(session.html);
         setPromptHeight();
         updateVelocity();
         
@@ -268,7 +307,9 @@
     function pointerActive(event) {
         if (!pointer.active) {
             if (debug) console.log("Pointer active") && false;
-            internalPauseAnimation();
+            // Right away here, and through the editor on the other screen.
+            localPauseAnimation();
+            editor.postMessage( {'request':command.internalPause,'others':true}, getDomain() );
             pointer.prompterstart = getCurrPos();
             pointer.startposition = event.clientY;
             pointer.previousposition = pointer.startposition;
@@ -289,6 +330,7 @@
             pointer.active = false;
             //letGoAnimation();
             timeout(0, syncPrompters);
+            startMoving();
             internalPlayAnimation();
         }
     }
@@ -485,6 +527,7 @@
 
     function setPromptHeight( ) {
         promptHeight = prompt.clientHeight;
+        startPadding = parseFloat(getComputedStyle(prompt).paddingTop) || 0;
     }
 
     function setFocusHeight( ) {
@@ -756,18 +799,27 @@
     function getProgress() {
         // The "previous" values used in getProgress are consistant values that update only during resize or screen rotate.
         // By using these we are able to recalculate position on correctVerticalDisplacement() and improve performance.
-        // Solve for current progress. P = (-(currPos+screenHeight-valToCenterAtFocusArea)) / (promptHeight-screenHeight)
-        // If flipV solve for...       P = (-(currPos+screenHeight-valToCenterAtFocusArea)) / (promptHeight-screenHeight)
+        // Solve for the part of the text, without the space around it, that's before the reading line.
         var progress,
-            currPos = getCurrPos();
+            currPos = getCurrPos(),
+            textHeight = previousPromptHeight-previousStartPadding-previousScreenHeight;
         if (flipV)
-            progress = (-(previousPromptHeight-previousScreenHeight+currPos)-previousVerticalDisplacementCorrector+previousScreenHeight)/-(previousPromptHeight-previousScreenHeight*2);
+            progress = (previousPromptHeight+currPos+previousVerticalDisplacementCorrector-previousScreenHeight-previousStartPadding)/textHeight;
         else
-            progress = (currPos-previousVerticalDisplacementCorrector+previousScreenHeight)/-(previousPromptHeight-previousScreenHeight*2);
+            progress = (previousVerticalDisplacementCorrector-currPos-previousStartPadding)/textHeight;
         if (debug) { console.log("Progress:") && false; console.log(progress) && false; }
         return progress;
     }
         
+    // The opposite of getProgress, with the current sizes.
+    function getPositionAt(progress) {
+        var valToCenterAtFocusArea = focusVerticalDisplacementCorrector(),
+            distance = progress*(promptHeight-startPadding-screenHeight)+startPadding;
+        if (flipV)
+            return distance-promptHeight-valToCenterAtFocusArea+screenHeight;
+        return valToCenterAtFocusArea-distance;
+    }
+
     // Wait timeoutDelay after calling event before continuing.
     function correctVerticalDisplacement(percentage, transitionDelay) {
         var delay;
@@ -783,19 +835,12 @@
         // internalPauseAnimation();
         animationTimeout( delay, function() {
             // Get current screen settings. To be used multiple times.
-            var updatedPos,
-                valToCenterAtFocusArea = focusVerticalDisplacementCorrector();
+            var updatedPos;
             if (percentage===undefined)
                 percentage = getProgress();
-            // Solve
-            if (flipV)
-                updatedPos = -(-percentage*(promptHeight-screenHeight*2)+valToCenterAtFocusArea-screenHeight)-promptHeight+screenHeight;
-            else
-                updatedPos = -percentage*(promptHeight-screenHeight*2)+valToCenterAtFocusArea-screenHeight;
+            updatedPos = getPositionAt(percentage);
             // Update "previous" values to current ones.
-            previousPromptHeight = promptHeight;
-            previousScreenHeight = screenHeight;
-            previousVerticalDisplacementCorrector = valToCenterAtFocusArea;
+            rememberSizes();
             // Reset steps
             resetSteps();
             // Correct vertical displacement with a smooth animation.
@@ -822,22 +867,31 @@
 
     function onResize() {
         if (debug) console.log("Resize") && false;
+        var progress = ready ? getProgress() : 0;
         // In case of resolution change, update density unit.
         setPromptHeight();
         setFocusHeight();
         setScreenHeight();
         setScreenWidth();
         updateUnit();
-        // You can guess what the next line does.
-        correctVerticalDisplacement();        
+        if (!ready)
+            return;
+        if (!started) {
+            placeAtStart();
+            return;
+        }
+        // Without pausing: going fullscreen also resizes it, while the first key is pressed.
+        var position = getPositionAt(progress);
+        rememberSizes();
+        setCurrPosStill(clampPosition(position));
+        resumeAnimation();
     }
     window.addEventListener("resize", onResize, false);
 
     window.addEventListener("orientationchange", function() {
         //http://stackoverflow.com/questions/5284878/how-do-i-correctly-detect-orientation-change-using-javascript-and-phonegap-in-io
         if (debug) console.log("Orientation Change") && false;
-        updateUnit();
-        correctVerticalDisplacement();
+        onResize();
     }, false);
 
     window.addEventListener("wheel", function(event) {
@@ -886,8 +940,7 @@
         setFocusHeight();
         unit = focusHeight/80;
         relativeLimit = limit*unit;
-        previousPromptHeight = promptHeight;
-        previousVerticalDisplacementCorrector = focusVerticalDisplacementCorrector();
+        rememberSizes();
         setCurrPosStill(clampPosition(getPositionOf(place)));
         resumeAnimation();
         sendStatus(false);
@@ -960,12 +1013,15 @@
             high = node.length;
         while (low < high) {
             var middle = (low+high)>>1,
-                character = getCharacter(node, middle);
-            // Spaces where a line wraps may not have a size.
-            if (character.height && isAfter(character))
+                probe = middle,
+                character = getCharacter(node, probe);
+            // Spaces where a line wraps may not have a size. The next character tells.
+            while (!character.height && ++probe < high)
+                character = getCharacter(node, probe);
+            if (probe === high || isAfter(character))
                 high = middle;
             else
-                low = middle+1;
+                low = probe+1;
         }
         return Math.min(low, node.length-1);
     }
@@ -1015,6 +1071,9 @@
     }
 
     function internalDecreaseVelocity() {
+        // There's nothing to slow down yet.
+        if (!started)
+            return;
         if (!atStart()) {
             if (velocity>relativeLimit*-1) {
                 x--;
@@ -1030,6 +1089,8 @@
     function internalIncreaseVelocity() {
         if (!atEnd()) {
             if (velocity<relativeLimit) {
+                if (!started)
+                    startMoving();
                 x++;
                 updateVelocity();
                 resumeAnimation();
@@ -1041,15 +1102,29 @@
     }
 
     function toggleAnimation() {
-        if ( play )
-            pauseAnimation();
-        else
-            playAnimation();
+        // Not moving yet, or stopped, is the same as paused for who presses the key.
+        if ( play && velocity !== 0 ) {
+            setPlaying(false);
+            // Two screens stop at the same place.
+            editor.postMessage( {'request':command.pause,'data':getProgress(),'others':true}, getDomain() );
+        }
+        else if ( !(atEnd() && x >= 0) ) {
+            setPlaying(true);
+            editor.postMessage( {'request':command.play,'others':true}, getDomain() );
+        }
     }
 
-    function pauseAnimation() {
-        editor.postMessage( {'request':command.pause}, getDomain() );
-        if (debug) console.log("Paused") && false;
+    function setPlaying(playing) {
+        if (playing) {
+            play = true;
+            startMoving();
+            localPlayAnimation();
+        }
+        else {
+            localPauseAnimation();
+            play = false;
+        }
+        sendStatus(false);
     }
 
     function playAnimation() {
@@ -1127,14 +1202,15 @@
                     requestAnimationFrame(stopInstance);
                     break;
                 case command.play :
-                    play=true;
+                    setPlaying(true);
+                    break;
                 case command.internalPlay :
                     requestAnimationFrame(localPlayAnimation);
                     break;
                 case command.pause :
-                    requestAnimationFrame(localPauseAnimation);
-                    play=false;
-                    syncPrompters();
+                    setPlaying(false);
+                    if (message.data !== undefined)
+                        correctVerticalDisplacement(message.data,0);
                     break;
                 case command.internalPause :
                     requestAnimationFrame(localPauseAnimation);
@@ -1203,6 +1279,7 @@
         animate(0, flipV ? -promptHeight+screenHeight : 0);
         timer.reset();
         play = true;
+        started = true;
         if (x < 1)
             x = 2;
         updateVelocity();
@@ -1214,6 +1291,7 @@
     function internalSeek(progress) {
         var length = Math.max(promptHeight-screenHeight, 0);
         setCurrPosStill(-length*(flipV ? 1-progress : progress));
+        started = true;
         // It stops by itself at the end. Going back from there continues.
         if (play && velocity === 0 && progress < 1) {
             x = 2;
@@ -1301,7 +1379,9 @@
                 break;
             case " ":           
             case 32: // Spacebar
-                toggleAnimation();
+                // Holding it down isn't pressing it many times.
+                if (!event.repeat)
+                    toggleAnimation();
                 break;
             case ".":
             case 110: // Numpad dot

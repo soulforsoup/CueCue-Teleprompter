@@ -26,6 +26,87 @@ test("a click pauses and resumes", async ({ page }) => {
 	await expectMoving(frame);
 });
 
+test("the first press of space starts it, before it does by itself", async ({ page }) => {
+	await page.click("#promptIt");
+	const frame = page.frameLocator("#teleprompterframe");
+	await expect(playPause(page)).toHaveAttribute("aria-label", "Resume");
+	await page.keyboard.press("Space");
+	await expect(playPause(page)).toHaveAttribute("aria-label", "Pause", { timeout: 1000 });
+	await expectMoving(frame);
+	await page.keyboard.press("Space");
+	await expect(playPause(page)).toHaveAttribute("aria-label", "Resume");
+	// Past the moment when it would start by itself.
+	const stopped = await position(frame);
+	await page.waitForTimeout(3000);
+	expect(await position(frame)).toBe(stopped);
+});
+
+test("keys pressed while it loads aren't lost", async ({ page }) => {
+	await page.route("**/js/teleprompter.js", async (route) => {
+		await new Promise((resolve) => setTimeout(resolve, 1500));
+		await route.continue();
+	});
+	await page.click("#promptIt");
+	await page.waitForTimeout(300);
+	await page.keyboard.press("Space");
+	await expect(playPause(page)).toHaveAttribute("aria-label", "Pause", { timeout: 2700 });
+	await expectMoving(page.frameLocator("#teleprompterframe"));
+	// And the prompter has the focus.
+	await page.keyboard.press("Space");
+	await expect(playPause(page)).toHaveAttribute("aria-label", "Resume");
+});
+
+test("resizing doesn't pause it, or undo a pause", async ({ page }) => {
+	const frame = await prompt(page);
+	await expectMoving(frame);
+	const moving = () => frame.locator(".prompt").evaluate((el) => el.getAnimations().length);
+	const resize = (width) => page.locator("#teleprompterframe").evaluate((el, width) => { el.style.width = width; }, width);
+	await resize("80%");
+	for (let i = 0; i < 8; i++) {
+		expect(await moving()).toBe(1);
+		await page.waitForTimeout(100);
+	}
+	await page.keyboard.press("Space");
+	await expect.poll(moving).toBe(0);
+	await resize("100%");
+	await page.waitForTimeout(900);
+	expect(await moving()).toBe(0);
+});
+
+test("space acts immediately, and once while it's held", async ({ page }) => {
+	const frame = await prompt(page);
+	const animations = await frame.locator(".prompt").evaluate((el) => {
+		const press = (repeat) => {
+			document.dispatchEvent(new KeyboardEvent("keydown", { key: " ", repeat }));
+			return el.getAnimations().length;
+		};
+		return [press(false), press(true), press(false), press(true)];
+	});
+	expect(animations).toEqual([0, 0, 1, 1]);
+});
+
+test("two screens pause at the same place, and resume", async ({ page, context }) => {
+	await page.selectOption("#secondary", "2");
+	const opened = context.waitForEvent("page");
+	const frame = await prompt(page);
+	const second = await opened;
+	const other = () => second.locator(".prompt").evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).m42);
+	await page.bringToFront();
+	await expectMoving(frame);
+	await expect.poll(other).toBeLessThan(-1);
+	await frame.locator("body").press("Space");
+	await expect(playPause(page)).toHaveAttribute("aria-label", "Resume");
+	await page.waitForTimeout(500);
+	const stopped = await other();
+	await page.waitForTimeout(500);
+	expect(await other()).toBe(stopped);
+	await page.mouse.move(400, 300);
+	await page.click("#playPause");
+	await expect(playPause(page)).toHaveAttribute("aria-label", "Pause");
+	await expectMoving(frame);
+	await expect.poll(async () => Math.abs(await other() - stopped)).toBeGreaterThan(2);
+});
+
 test("dragging moves the script", async ({ page }) => {
 	const frame = await prompt(page);
 	const before = await position(frame);
@@ -176,4 +257,57 @@ test("a second window can be updated while it runs", async ({ page, context }) =
 	await expect(second.locator(".prompt")).toContainText("LIVE");
 	await page.click("#closeIt");
 	await expect.poll(() => second.isClosed()).toBe(true);
+});
+
+// Where it starts depends on the focus area and on what the editor shows.
+for (const [name, primary] of [["", "1"], [" when upside down", "4"]]) {
+	test("starts with the first line in the middle" + name, async ({ page }) => {
+		await page.selectOption("#primary", primary);
+		await page.click("#promptIt");
+		const line = page.frameLocator("#teleprompterframe").locator(".prompt p").first();
+		await expect(line).toBeVisible();
+		await page.waitForTimeout(900);
+		const { top, bottom } = await line.evaluate((el) => el.getBoundingClientRect().toJSON());
+		expect(Math.abs((primary === "4" ? bottom : top) - await page.evaluate(() => innerHeight / 2))).toBeLessThan(2);
+	});
+
+	test("starts from the line at the top of the editor" + name, async ({ page }) => {
+		await page.selectOption("#primary", primary);
+		// The second line of a paragraph.
+		await page.evaluate(() => {
+			const box = document.getElementById("promptcontainer");
+			const range = document.createRange();
+			const text = box.querySelectorAll("p")[5].firstChild;
+			range.setStart(text, text.data.indexOf("line 5"));
+			range.setEnd(text, text.length);
+			box.scrollTop += range.getClientRects()[0].top - box.getBoundingClientRect().top;
+		});
+		await page.click("#promptIt");
+		const line = page.frameLocator("#teleprompterframe").locator(".prompt p").nth(5);
+		await expect(line).toBeVisible();
+		await page.waitForTimeout(900);
+		const middle = await line.evaluate((el) => {
+			const range = document.createRange();
+			range.setStart(el.firstChild, el.firstChild.data.indexOf("line 5"));
+			range.setEnd(el.firstChild, el.firstChild.length);
+			const rect = range.getClientRects()[0];
+			return (rect.top + rect.bottom) / 2 - innerHeight / 2;
+		});
+		expect(Math.abs(middle)).toBeLessThan(90);
+		// The button still goes to the first line.
+		await page.mouse.move(400, 300);
+		await page.click("#restart");
+		await expect.poll(() => page.locator("#prompterProgress").evaluate((el) => parseFloat(el.style.getPropertyValue("--progress")))).toBeLessThan(3);
+	});
+}
+
+test("starts at the bottom when that's where it's read", async ({ page }) => {
+	await page.selectOption("#focus", "2");
+	await page.click("#promptIt");
+	const frame = page.frameLocator("#teleprompterframe");
+	await expect(frame.locator(".prompt p").first()).toBeVisible();
+	await page.waitForTimeout(900);
+	const line = await frame.locator(".prompt p").first().boundingBox();
+	const area = await frame.locator("#overlayFocus").boundingBox();
+	expect(Math.abs(line.y - area.y)).toBeLessThan(15);
 });
