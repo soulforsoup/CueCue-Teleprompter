@@ -21,34 +21,21 @@
 <html>
 <head>
 	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
 	<title>Teleprompter Instance</title>
 	<link href="favicon.ico" rel="icon" type="image/x-icon">
 	<link rel="stylesheet" href="css/reset.css">
 	<link rel="stylesheet" href="css/teleprompter.css">
 	<link rel="stylesheet" href="css/prompt.css">
-	<link rel="stylesheet" href="css/teleprompter-themes.css">
 </head>
 <!-- Prompt id brings text formating -->
 <body id="promptcontainer">
-	<!-- header contains visual controls. -->
-	<header id="touchControls" class="top">
-		<h1>Teleprompter</h1>
-		<nav>
-			<ul>
-				<li>Pause</li>
-				<li>Velocity</li>
-				<li>Sensitivity</li>
-				<li>Multiplicator</li>
-				<li>Font size</li>
-			</ul>
-		</nav>
-	</header>
 	<!-- #prompt contains formating, which is shared with the overlay. -->
 	<div id="prompt">
 		<!-- #touchOverlay allows for scroll controls. -->
 		<div id="touchOverlay"></div>
 		<!-- .prompt helps us identify and manipulate the prompt itself. -->
-		<article class="prompt"></article>
+		<article class="prompt script"></article>
 		<!-- .clock load timer instances. -->
 		<div class="clock"></div>
 		<!-- #overlay layers focus area on top of the prompt. -->
@@ -66,10 +53,8 @@
 			</tbody>
 		</table>
 	</div>
-	<script src="js/jquery.min.js"></script>
-	<script src="js/pep.min.js"></script>
 	<script src="js/data.manager.js"></script>
+	<script src="js/prompt.timer.js"></script>
 	<script src="js/teleprompter.js"></script>
 	<script src="js/teleprompter-themes.js"></script>
-	<script src="js/jquery.timer.js"></script>
 </body>

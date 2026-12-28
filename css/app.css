@@ -1,0 +1,669 @@
+/*
+	Imaginary Teleprompter
+	Copyright (C) 2015 Imaginary Sense Inc. and contributors
+
+	This file is part of Imaginary Teleprompter.
+
+	Imaginary Teleprompter is free software: you can redistribute it and/or modify
+	it under the terms of the GNU General Public License as published by
+	the Free Software Foundation, either version 3 of the License, or
+	(at your option) any later version.
+
+	Imaginary Teleprompter is distributed in the hope that it will be useful,
+	but WITHOUT ANY WARRANTY; without even the implied warranty of
+	MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+	GNU General Public License for more details.
+
+	You should have received a copy of the GNU General Public License
+	along with Imaginary Teleprompter.  If not, see <https://www.gnu.org/licenses/>.
+*/
+
+:root {
+	--accent: #5B3E8C;
+	--ink: #26222E;
+	--muted: #5F5A69;
+	--line: #D9D5E0;
+	--surface: #FFF;
+}
+
+* {
+	box-sizing: border-box;
+}
+
+[hidden] {
+	display: none !important;
+}
+
+/* The bar and the panels stay in place. Only the script scrolls. */
+body {
+	display: flex;
+	flex-direction: column;
+	height: 100vh;
+	height: 100dvh;
+	overflow: hidden;
+	background: var(--surface);
+	color: var(--ink);
+	font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+/* Controls */
+.button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 6px;
+	min-height: 36px;
+	padding: 0 12px;
+	border: 1px solid var(--line);
+	border-radius: 6px;
+	background: var(--surface);
+	color: var(--ink);
+	font: inherit;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.button:hover:not(:disabled) {
+	border-color: var(--accent);
+	background: #F4F0FA;
+}
+
+.button:disabled {
+	opacity: 0.45;
+	cursor: default;
+}
+
+.button.primary {
+	border-color: var(--accent);
+	background: var(--accent);
+	color: #FFF;
+	font-weight: 600;
+}
+
+.button.primary:hover:not(:disabled) {
+	background: #472E72;
+}
+
+.button.danger {
+	border-color: #B3261E;
+	color: #B3261E;
+}
+
+.button.small {
+	min-height: 32px;
+	padding: 0 10px;
+	font-size: 13px;
+}
+
+.button[aria-expanded="true"] {
+	border-color: var(--accent);
+	background: #EAE2F6;
+}
+
+.icon {
+	flex: none;
+	width: 18px;
+	height: 18px;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 2;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+.icon-button {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 34px;
+	height: 36px;
+	border: 0;
+	border-radius: 6px;
+	background: none;
+	color: var(--muted);
+	cursor: pointer;
+}
+
+.icon-button:hover {
+	background: rgba(91,62,140,0.12);
+	color: var(--ink);
+}
+
+.link {
+	padding: 4px;
+	border: 0;
+	background: none;
+	color: var(--accent);
+	font: inherit;
+	text-decoration: underline;
+	cursor: pointer;
+}
+
+:is(button, input, select, a):focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+
+select,
+input[type="text"] {
+	width: 100%;
+	min-height: 36px;
+	padding: 0 8px;
+	border: 1px solid #A39DAF;
+	border-radius: 6px;
+	background: var(--surface);
+	color: var(--ink);
+	font: inherit;
+}
+
+input[type="range"] {
+	width: 100%;
+	height: 24px;
+	margin: 0;
+	accent-color: var(--accent);
+	cursor: pointer;
+}
+
+.help {
+	font-size: 12.5px;
+	color: var(--muted);
+}
+
+/* Top bar */
+#appbar {
+	display: flex;
+	flex: none;
+	align-items: center;
+	gap: 8px;
+	padding: 8px 12px;
+	border-bottom: 1px solid var(--line);
+}
+
+#logo {
+	width: auto;
+	height: 30px;
+	margin-right: 6px;
+}
+
+#scriptInfo {
+	flex: 1;
+	min-width: 0;
+	padding: 0 8px;
+}
+
+#scriptTitle {
+	display: block;
+	overflow: hidden;
+	font-size: 15px;
+	font-weight: 600;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+#scriptStatus {
+	display: block;
+	font-size: 13px;
+}
+
+.status-dot {
+	display: inline-block;
+	width: 9px;
+	height: 9px;
+	margin-right: 6px;
+	border-radius: 50%;
+	background: currentColor;
+}
+
+.status-guide { color: var(--muted); }
+.status-saved { color: #1E7034; }
+.status-unsaved { color: #8A5A00; }
+.status-error { color: #B3261E; font-weight: 600; }
+
+#scriptWords {
+	font-size: 13px;
+	color: var(--muted);
+	white-space: nowrap;
+}
+
+/* Editor and settings, side by side */
+#workspace {
+	position: relative;
+	display: flex;
+	flex: 1;
+	min-height: 0;
+}
+
+#editorcontainer {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+}
+
+#toolbar {
+	flex: none;
+	min-height: 40px;
+	border-bottom: 1px solid var(--line);
+}
+
+#toolbar .tox-tinymce {
+	border: 0;
+	border-radius: 0;
+}
+
+/* The editor is a scaled copy of the prompter: sizes that the prompter takes from its
+   window (vw) are taken from this box instead (cqw), so lines break at the same words. */
+#promptcontainer {
+	flex: 1;
+	min-height: 0;
+	overflow-x: hidden;
+	overflow-y: auto;
+	container-type: inline-size;
+}
+
+#prompt {
+	--text-size: 1.2;
+	--text-width: 84;
+	position: relative;
+	box-sizing: content-box;
+	width: calc(var(--text-width) * 1cqw);
+	min-height: calc(100% - 0.8em);
+	margin: 0 auto;
+	padding: 0.4em 0;
+	outline: none;
+	box-shadow: -1px 0 rgba(128,128,128,0.5), 1px 0 rgba(128,128,128,0.5);
+	font-size: calc(var(--text-size) * 5cqw);
+	overflow-wrap: break-word;
+	caret-color: currentColor !important;
+}
+
+#prompt * {
+	box-sizing: content-box;
+}
+
+/* Only an outline, because anything that takes up space would move the words. */
+#prompt a.marker {
+	width: auto;
+	height: auto;
+	padding: 0;
+	background: none;
+	outline: 1px dashed currentColor;
+	outline-offset: 2px;
+}
+
+/* Settings */
+#settings {
+	flex: none;
+	width: 300px;
+	padding: 14px 16px;
+	overflow-y: auto;
+	border-left: 1px solid var(--line);
+	background: #FAF9FC;
+}
+
+#settings:not(.open) {
+	display: none;
+}
+
+.panel-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 6px;
+}
+
+.panel-header h2 {
+	font-size: 19px;
+	font-weight: 600;
+}
+
+#settings section {
+	padding: 12px 0;
+	border-top: 1px solid var(--line);
+}
+
+#settings h3 {
+	margin-bottom: 10px;
+	font-size: 14px;
+	font-weight: 700;
+	color: var(--accent);
+}
+
+.setting {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	margin-bottom: 12px;
+}
+
+.setting label {
+	font-weight: 500;
+}
+
+.setting output {
+	color: var(--muted);
+	font-variant-numeric: tabular-nums;
+}
+
+.setting select {
+	margin-top: 4px;
+}
+
+.setting .help {
+	width: 100%;
+}
+
+.checkbox {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-height: 28px;
+	cursor: pointer;
+}
+
+.checkbox input {
+	width: 18px;
+	height: 18px;
+	accent-color: var(--accent);
+}
+
+.setting-buttons {
+	display: flex;
+	gap: 8px;
+	margin-top: 8px;
+}
+
+.settings-footer {
+	padding-top: 10px;
+	border-top: 1px solid var(--line);
+	color: var(--muted);
+}
+
+/* Script list */
+#scriptPanel {
+	position: fixed;
+	top: 0;
+	bottom: 0;
+	left: 0;
+	z-index: 1000;
+	width: 360px;
+	max-width: 92vw;
+	padding: 14px 16px;
+	overflow-y: auto;
+	background: var(--surface);
+	visibility: hidden;
+	transform: translateX(-100%);
+	transition: transform 0.2s ease, visibility 0.2s;
+}
+
+#scriptPanel.open {
+	visibility: visible;
+	transform: none;
+	box-shadow: 0 0 0 100vmax rgba(20,15,30,0.35);
+}
+
+#scriptList {
+	margin-top: 14px;
+	list-style: none;
+}
+
+#scriptList li {
+	display: flex;
+	align-items: center;
+	border-left: 3px solid transparent;
+	border-radius: 4px;
+}
+
+#scriptList li:hover {
+	background: #F4F0FA;
+}
+
+#scriptList li.current {
+	border-left-color: var(--accent);
+	background: #EAE2F6;
+}
+
+.script-open {
+	flex: 1;
+	min-width: 0;
+	padding: 9px 10px;
+	border: 0;
+	background: none;
+	color: var(--ink);
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.script-name {
+	display: block;
+	font-weight: 500;
+	overflow-wrap: anywhere;
+}
+
+.script-detail {
+	display: block;
+	font-size: 12.5px;
+	color: var(--muted);
+}
+
+/* Prompting */
+#framecontainer {
+	position: fixed;
+	inset: 0;
+	z-index: 1050;
+	display: none;
+	background: #000;
+}
+
+#framecontainer.open {
+	display: block;
+}
+
+#teleprompterframe {
+	display: block;
+	width: 100%;
+	height: 100%;
+	border: 0;
+}
+
+/* Kept dim, to not distract whoever is reading. */
+#prompterControls {
+	position: fixed;
+	right: 12px;
+	bottom: 12px;
+	z-index: 1060;
+	display: flex;
+	gap: 6px;
+	padding: 6px;
+	border-radius: 10px;
+	background: rgba(40,35,50,0.85);
+	opacity: 0.3;
+	transition: opacity 0.2s;
+}
+
+#prompterControls:hover,
+#prompterControls:focus-within,
+#prompterControls.external {
+	opacity: 1;
+}
+
+/* With the prompter on another screen, stay clear of the settings. */
+#prompterControls.external {
+	right: auto;
+	left: 12px;
+}
+
+#prompterControls .button {
+	min-width: 44px;
+	min-height: 44px;
+}
+
+/* Short messages: opened, saved, deleted... */
+#scriptToast {
+	position: fixed;
+	bottom: 28px;
+	left: 50%;
+	z-index: 1100;
+	max-width: 90vw;
+	padding: 10px 18px;
+	border-radius: 6px;
+	background: var(--ink);
+	color: #FFF;
+	box-shadow: 0 2px 12px rgba(0,0,0,0.4);
+	opacity: 0;
+	pointer-events: none;
+	transform: translateX(-50%);
+	transition: opacity 0.2s;
+}
+
+#scriptToast.visible {
+	opacity: 1;
+}
+
+/* Dialogs */
+dialog {
+	width: 440px;
+	max-width: 92vw;
+	margin: auto;
+	padding: 20px;
+	border: 0;
+	border-radius: 10px;
+	color: var(--ink);
+	overflow-wrap: anywhere;
+}
+
+dialog::backdrop {
+	background: rgba(20,15,30,0.55);
+}
+
+dialog h2 {
+	margin-bottom: 14px;
+	font-size: 20px;
+	font-weight: 600;
+}
+
+dialog p {
+	margin-bottom: 10px;
+}
+
+dialog a {
+	color: var(--accent);
+}
+
+.dialog-buttons {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+	margin-top: 18px;
+}
+
+#deleteStyle {
+	margin-right: auto;
+}
+
+.colors {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 16px;
+	margin: 14px 0;
+}
+
+.colors input {
+	display: block;
+	width: 80px;
+	height: 38px;
+	margin-top: 4px;
+	padding: 2px;
+	border: 1px solid #A39DAF;
+	border-radius: 6px;
+	background: none;
+	cursor: pointer;
+}
+
+#stylePreview {
+	border-radius: 6px;
+	overflow: hidden;
+	font-size: 26px;
+	text-align: center;
+}
+
+#stylePreview span {
+	display: block;
+	padding: 10px;
+}
+
+#stylePreview .shade {
+	height: 34px;
+	opacity: 0.45;
+}
+
+#equation-preview {
+	min-height: 60px;
+	padding: 12px;
+	border: 1px solid #CCC;
+	border-radius: 4px;
+	font-size: 20px !important;
+	text-align: center;
+	overflow: auto;
+}
+
+#equation-preview.equation-error {
+	color: #B3261E;
+	font-size: 14px !important;
+}
+
+/* Smaller windows: first the logo and labels go, then the settings cover the script. */
+@media (max-width: 1100px) {
+	#logo,
+	#scriptWords,
+	#saveScript .label,
+	#downloadScript .label {
+		display: none;
+	}
+}
+
+@media (max-width: 760px) {
+	#appbar {
+		flex-wrap: wrap;
+		gap: 6px;
+		padding: 8px;
+	}
+
+	#appbar .label {
+		display: none;
+	}
+
+	#appbar .button {
+		min-width: 40px;
+		min-height: 40px;
+	}
+
+	#scriptInfo {
+		order: 1;
+		flex-basis: 100%;
+	}
+
+	#promptIt {
+		margin-left: auto;
+	}
+
+	#settings {
+		position: absolute;
+		top: 0;
+		right: 0;
+		bottom: 0;
+		z-index: 900;
+		width: 320px;
+		max-width: 100%;
+		box-shadow: 0 0 24px rgba(0,0,0,0.35);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	#scriptPanel,
+	#scriptToast {
+		transition: none;
+	}
+}

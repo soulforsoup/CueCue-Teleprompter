@@ -18,10 +18,33 @@
 	along with Imaginary Teleprompter.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-.desktopOnly {
-	display: none;
-}
+// Elapsed time shown while prompting.
+function PromptTimer(element) {
+	'use strict';
+	var seconds = 0,
+		interval = null;
 
-.mobileOnly {
-	display: none;
+	function show() {
+		element.textContent = [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60].map(function(part) {
+			return String(part).padStart(2, "0");
+		}).join(":");
+	}
+
+	this.start = function() {
+		if (interval === null)
+			interval = setInterval(function() {
+				seconds++;
+				show();
+			}, 1000);
+	};
+	this.stop = function() {
+		clearInterval(interval);
+		interval = null;
+	};
+	this.reset = function() {
+		this.stop();
+		seconds = 0;
+		show();
+	};
+	show();
 }

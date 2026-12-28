@@ -21,7 +21,6 @@
 #prompt {
 	position: absolute;
 	font-size: 5vw;	
-	line-height: 1.1;
 	text-align: center;
 	list-style-position: inside;
 	font-family: Arial, Verdana, sans-serif, "Trebuchet MS";
@@ -53,9 +52,40 @@
 }
 
 #prompt a {
-	color: #FFF;
+	color: inherit !important;
 }
 
 #prompt table {
 	width: 100%;
+}
+
+#prompt * img {
+	width: 100% !important;
+	height: auto !important;
+}
+
+#prompt * table {
+	table-layout: fixed;
+}
+
+#prompt * td {
+	width: 10%;
+}
+
+/* Spacing. Lines within a paragraph are --line-spacing apart, and pressing Enter
+   starts a line that is --break-spacing away, whatever the line spacing is.
+   The margin makes up for the difference, so it can be negative. */
+.script {
+	--line-spacing: 1.1;
+	--break-spacing: 1.1;
+	line-height: var(--line-spacing);
+}
+
+.script :is(p, h1, h2, h3, h4, h5, h6, li, div, blockquote, pre) {
+	margin: 0 0 calc((var(--break-spacing) - var(--line-spacing)) * 1em);
+	line-height: var(--line-spacing);
+}
+
+.script li > :is(ul, ol) {
+	margin-top: calc((var(--break-spacing) - var(--line-spacing)) * 1em);
 }

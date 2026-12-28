@@ -1,6 +1,12 @@
 CHANGELOG
 
 Unreleased (Modified-Teleprompter fork)
+> Line spacing and break spacing (after pressing Enter) are now separate settings that don't affect each other.
+> New layout: a single top bar, and all the settings in a side panel, with a live preview that wraps lines like the prompter does.
+> On-screen buttons to control the prompter without a keyboard. The in-frame prompter now fills the screen.
+> Custom styles and the chosen style are remembered. They used to be lost when closing the tab.
+> Removed Bootstrap, jQuery, bootstrap-slider, jscolor, PEP, jQuery Timer, jQuery QR Code and Glyphicons. Browsers now do what they were for.
+> Removed the Electron desktop version. This fork is only for the web.
 > The script bar above the editor now shows which script is open and whether it's saved. Ctrl+S saves right away.
 > The last open script is reopened when the page loads.
 > Fix: Downloading or renaming a script could overwrite another script or undo recent changes.

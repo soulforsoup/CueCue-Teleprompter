@@ -68,6 +68,39 @@ var scriptEditor = (function() {
         return body.innerHTML;
     }
 
+    // Text pasted or written with <br> looks like separate lines, but to the browser it's one
+    // paragraph. Make each line a paragraph, so that break spacing applies to it.
+    function splitBreaks(root) {
+        root.querySelectorAll("p").forEach(function(paragraph) {
+            var breaks = Array.from(paragraph.querySelectorAll("br"));
+            breaks.forEach(function(br) {
+                var range = document.createRange(),
+                    rest;
+                range.setStartAfter(br);
+                range.setEndAfter(paragraph.lastChild);
+                rest = range.cloneContents();
+                // A break at the very end only holds the line open.
+                if (!rest.textContent && !rest.querySelector("br, img, math, iframe, video"))
+                    return;
+                var next = paragraph.cloneNode(false);
+                next.removeAttribute("id");
+                next.appendChild(range.extractContents());
+                // Splitting a marker in two must not repeat its key.
+                next.querySelectorAll("a.marker[id]").forEach(function(marker) {
+                    if (Array.from(paragraph.querySelectorAll("a.marker")).some(function(el) { return el.id === marker.id; })) {
+                        marker.removeAttribute("id");
+                        marker.removeAttribute("name");
+                    }
+                });
+                paragraph.after(next);
+                br.remove();
+                if (!paragraph.textContent && !paragraph.querySelector("br, img, math, iframe, video"))
+                    paragraph.replaceChildren(document.createElement("br"));
+                paragraph = next;
+            });
+        });
+    }
+
     // LaTeX to MathML, which browsers display natively. Nothing is sent to a server.
     function renderEquation(latex, ownLine) {
         var holder = document.createElement("div");
@@ -262,14 +295,17 @@ var scriptEditor = (function() {
             contextmenu: false, // Keep the browser's own menu, with its spelling suggestions.
             browser_spellcheck: true,
             // On phones, one row that scrolls sideways leaves room for the script.
-            toolbar_mode: window.innerWidth < 768 ? "scrolling" : "wrap",
+            toolbar_mode: window.innerWidth <= 760 ? "scrolling" : "floating",
             plugins: "charmap code directionality image lists media searchreplace table wordcount",
-            toolbar: "undo redo | blocks fontfamily fontsize lineheight | bold italic underline strikethrough superscript subscript lettercase | " +
-                "forecolor backcolor removeformat | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent ltr rtl | " +
-                "marker equation image media table hr charmap | searchreplace code scriptfullscreen",
+            // By how often they're needed: those that don't fit go behind a "..." button.
+            toolbar: "undo redo | bold italic underline | fontsize forecolor backcolor scriptspacing | marker equation image | " +
+                "alignleft aligncenter alignright | bullist numlist | blocks fontfamily lettercase | strikethrough superscript subscript removeformat | " +
+                "outdent indent alignjustify ltr rtl | media table hr charmap | searchreplace code scriptfullscreen",
             // Relative sizes, so that every prompter shows the script alike.
             font_size_formats: ems(7, 30),
-            line_height_formats: "1 1.1 1.2 1.3 1.4 1.5 1.6 1.7 1.8 1.9 2",
+            // Spacing is a setting of the whole script, and every line break starts a paragraph.
+            invalid_styles: "line-height",
+            newline_behavior: "block",
             table_default_attributes: { border: "0" },
             table_default_styles: { width: "100%", "border-collapse": "collapse" },
             image_dimensions: false,
@@ -310,6 +346,11 @@ var scriptEditor = (function() {
                         ]);
                     }
                 });
+                editor.ui.registry.addButton("scriptspacing", {
+                    icon: "line-height",
+                    tooltip: "Line and break spacing",
+                    onAction: options.openSpacing
+                });
                 editor.ui.registry.addButton("scriptfullscreen", {
                     icon: "fullscreen",
                     tooltip: "Fullscreen (F11)",
@@ -323,9 +364,19 @@ var scriptEditor = (function() {
                     if (!editor.mode.isReadOnly() && editor.dom.getParent(event.target, "span.equation"))
                         openEquationDialog(editor);
                 });
+                editor.on("SetContent", function(event) {
+                    if (!event.paste)
+                        return;
+                    var bookmark = editor.selection.getBookmark();
+                    splitBreaks(editor.getBody());
+                    editor.selection.moveToBookmark(bookmark);
+                });
                 editor.on("focus", function() { options.onFocus(true); });
                 editor.on("blur", function() { options.onFocus(false); });
-                editor.on("keydown", options.onKeyDown);
+                editor.on("keydown", function(event) {
+                    // Returning false would cancel the key.
+                    options.onKeyDown(event);
+                });
                 editor.on("input change undo redo", options.onChange);
             }
         }).then(function(editors) {
@@ -339,7 +390,11 @@ var scriptEditor = (function() {
                 // Replaces the whole document. Undo never reaches back into another script.
                 setContent: function(html, readOnly) {
                     editor.mode.set("design");
+                    var spacing = /line-height:\s*([\d.]+)\s*(?:em)?\s*[;"']/i.exec(html);
+                    if (spacing)
+                        options.onLineSpacing(spacing[1]);
                     editor.setContent(cleanLegacyHTML(html));
+                    splitBreaks(editor.getBody());
                     editor.undoManager.clear();
                     editor.undoManager.add();
                     editor.mode.set(readOnly ? "readonly" : "design");

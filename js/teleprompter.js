@@ -18,31 +18,16 @@
     along with Imaginary Teleprompter.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-/*  References:
-https://github.com/jquery/PEP
-https://github.com/briangonzalez/jquery.pep.js/
-http://stackoverflow.com/questions/18240107/make-background-follow-the-cursor
-https://developer.mozilla.org/en-US/docs/Web/API/IDBDatabase/onversionchange
-*/
 
 // Use JavaScript Strict Mode.
 "use strict";
 
 // Encapsulate the code in an anonymous self-invoking function.
 (function () {
-    // Import Electron libraries.
-    if (inElectron() && !inIframe()) {
-        var {ipcRenderer} = require('electron');
-        window.jQuery = require('./js/jquery.min.js');
-        window.$ = window.jQuery;
-        // Manually import jQuery from javascript when running in a CommonsJS environment.
-        // Ref: https://github.com/electron/electron/issues/254 
-        remote = require('electron').remote; // Allow IPC with main process in Electron.
-    }
     // Global objects
-    var settings, session, prompt, pointer, overlay, overlayFocus, styleSheet, editor, timer, clock, remote;
+    var settings, session, prompt, pointer, overlay, overlayFocus, styleSheet, editor, timer, clock;
     // Global variables
-    var unit, x, velocity, sensitivity, speedMultip, relativeLimit, steps, play, timeoutStatus, invertedWheel, focus, promptStyleOption, customStyle, flipV, flipH, fontSize, promptWidth, focusHeight, promptHeight, previousPromptHeight, screenHeight, previousScreenHeight, screenWidth, previousVerticalDisplacementCorrector, domain, debug, closing, cap, syncDelay, isMobileApp;
+    var unit, x, velocity, sensitivity, speedMultip, relativeLimit, steps, play, timeoutStatus, invertedWheel, focus, promptStyleOption, flipV, flipH, fontSize, promptWidth, focusHeight, promptHeight, previousPromptHeight, screenHeight, previousScreenHeight, screenWidth, previousVerticalDisplacementCorrector, domain, debug, closing, cap, syncDelay;
 
     // Enums
     var command = Object.freeze({
@@ -65,7 +50,8 @@ https://developer.mozilla.org/en-US/docs/Web/API/IDBDatabase/onversionchange
         "nextAnchor":17,
         "previousAnchor":18,
         "fastForward":19,
-        "rewind":20
+        "rewind":20,
+        "update":21
     });
 
     // Global constants
@@ -112,7 +98,6 @@ https://developer.mozilla.org/en-US/docs/Web/API/IDBDatabase/onversionchange
         closing = false;
         cap = false;
         syncDelay = 12;
-        isMobileApp = false;
         
         // Local Storage and Session data
         updateDatamanager();
@@ -134,27 +119,19 @@ https://developer.mozilla.org/en-US/docs/Web/API/IDBDatabase/onversionchange
             editor = window.opener;
         else if (window.top)
             editor = window.top;
-        else if (ipcRenderer!==undefined) {
-            // Untested code
-            editor = {};
-            editor.postMessage = function(event, domain) {
-                ipcRenderer.send('asynchronous-message', event);
-            }
-        }
         resetSteps();
         // Animation settings
         play = true;
         // Get focus mode
         focus = settings.data.focusMode;
 
-        timer = $('.clock').timer({ stopVal: 10000 });
+        timer = new PromptTimer(clock);
         // Get and set prompter text
         updateContents();
         setPromptHeight();
         
         // Get prompter style
         promptStyleOption = settings.data.prompterStyle;
-        customStyle = { "background": settings.data.background, "color": settings.data.color, "overlayBg": settings.data.overlayBg };
         // Get flip settings
         if (inIframe())
             flip = settings.data.primary;
@@ -199,8 +176,7 @@ https://developer.mozilla.org/en-US/docs/Web/API/IDBDatabase/onversionchange
         }
         // Set flip and styles to values from settings.
         setFlips();
-        styleInit();
-        setStyle( promptStyleOption );
+        themes.apply( promptStyleOption, document.getElementById("promptcontainer") );
 
         // Wheel settings
         invertedWheel = false;//settings.data.invertedWheel;
@@ -238,21 +214,12 @@ https://developer.mozilla.org/en-US/docs/Web/API/IDBDatabase/onversionchange
                 instaSync();
             },transitionDelays*4.2);
 
-            //Init Remote Controllers
-            if (isMobileApp)
-                remoteControls();
-            
         }, 750);
     }
 
     function updateDatamanager() {
-        dataManager.getItem('IFTeleprompterSettings',function(data){
-            settings = JSON.parse(data);
-        },1,false);
-        
-        dataManager.getItem('IFTeleprompterSession',function(data){
-            session = JSON.parse(data);
-        },1,false);
+        settings = dataManager.getJSON('IFTeleprompterSettings');
+        session = dataManager.getJSON('IFTeleprompterSession');
         // Ensure content is being passed
         // console.log(session);
     }
@@ -271,6 +238,8 @@ https://developer.mozilla.org/en-US/docs/Web/API/IDBDatabase/onversionchange
         speedMultip = settings.data.speed;
         sensitivity = settings.data.acceleration;
         promptWidth = settings.data.promptWidth;
+        prompt.style.setProperty("--line-spacing", settings.data.lineSpacing || 1.1);
+        prompt.style.setProperty("--break-spacing", settings.data.breakSpacing || 1.1);
         // If updating font, update it and resync
         if (oldFontSize !== fontSize)
             updateFont();
@@ -282,19 +251,19 @@ https://developer.mozilla.org/en-US/docs/Web/API/IDBDatabase/onversionchange
             window.setTimeout(onResize, transitionDelays*1.1);
         }
         prompt.innerHTML = decodeURIComponent(session.html);
+        setPromptHeight();
         updateVelocity();
         
         // Enable timer
         if (settings.data.timer===true) {
-            if (timer.data().timer.currentVal===0)
-            timer.startTimer();
+            timer.start();
             clock.style.opacity = '1';
         }
         else {
             clock.style.opacity = '0';
             setTimeout(function() {
-                timer.resetTimer();
-                timer.stopTimer();
+                timer.reset();
+                timer.stop();
             }, 800);
         }
     }
@@ -371,8 +340,6 @@ https://developer.mozilla.org/en-US/docs/Web/API/IDBDatabase/onversionchange
         }
         else {
             debug = true;
-            if (inElectron() && !inIframe())
-                remote.getCurrentWindow().toggleDevTools();
             console.log("Entering debug mode.");
         }
     }
@@ -383,10 +350,8 @@ https://developer.mozilla.org/en-US/docs/Web/API/IDBDatabase/onversionchange
         // If we have normal access to the editor, request it to restore the prompters.
         if (editor)
             editor.postMessage( {'request':command.restoreEditor}, getDomain() );
-        else if (!inIframe() && ipcRenderer!==undefined)
-            ipcRenderer.send('asynchronous-message', 'restoreEditor');
         // In all cases, clean emulated session storage before leaving.
-        dataManager.removeItem('IFTeleprompterSession',1);
+        dataManager.removeItem('IFTeleprompterSession');
     }
 
     function closeInstance() {
@@ -481,13 +446,13 @@ https://developer.mozilla.org/en-US/docs/Web/API/IDBDatabase/onversionchange
         x=0;
         updateVelocity();
         resumeAnimation();
-        timer.stopTimer();
+        timer.stop();
     }
 
     document.addEventListener( 'transitionend', function() {
         if(atStart()||atEnd()) {
             stopAll();
-            timer.stopTimer();
+            timer.stop();
         }
         if (debug) console.log("Reached end") && false;
     }, false);
@@ -586,7 +551,7 @@ https://developer.mozilla.org/en-US/docs/Web/API/IDBDatabase/onversionchange
         // Resumes animation with new destination and time values.
         if (play) {
             // Restart timer.
-            timer.startTimer();
+            timer.start();
             // Get new style variables.
             var currPos = getCurrPos(),
                 destination = getDestination(currPos),
@@ -894,7 +859,7 @@ https://developer.mozilla.org/en-US/docs/Web/API/IDBDatabase/onversionchange
                 increaseVelocity();
         }
         event.preventDefault();
-    }, false);
+    }, { passive: false });
 
     // CONTROL RELATED FUNCTIONS
 
@@ -1006,7 +971,7 @@ https://developer.mozilla.org/en-US/docs/Web/API/IDBDatabase/onversionchange
 
     function localPauseAnimation() {
         animate(0, getCurrPos());
-        timer.stopTimer();
+        timer.stop();
     }
 
     function localPlayAnimation() {
@@ -1018,7 +983,7 @@ https://developer.mozilla.org/en-US/docs/Web/API/IDBDatabase/onversionchange
     }
 
     function internalResetTimer() {
-        timer.resetTimer();
+        timer.reset();
         playAnimation();
         if (debug) console.log("Timer reset.");
     }
@@ -1117,16 +1082,6 @@ https://developer.mozilla.org/en-US/docs/Web/API/IDBDatabase/onversionchange
     }
 
     // Initialize postMessage event listener.
-    addEventListener("message", listener, false);
-
-    // When calling from main process, run function to...
-    if (ipcRenderer!==undefined)
-        ipcRenderer.on('asynchronous-reply', function(event, arg) {
-            if (arg.option === "message") {
-                listener( {data:arg.data, domain:getDomain()} );
-            }
-        });
-
     addEventListener("message", listener, false);
 
     function resetCap() {
@@ -1236,19 +1191,6 @@ https://developer.mozilla.org/en-US/docs/Web/API/IDBDatabase/onversionchange
             event.preventDefault();
     };
 
-    function remoteControls() {
-        var res;
-        dataManager.getItem("IFTeleprompterControl",function(data){
-            res = JSON.parse(data);
-        },0,false);
-        if(typeof res !== "undefined"){
-            if(res.hasOwnProperty('key') > 0){
-                document.onkeydown(res);
-            }
-        }
-        setTimeout(remoteControls, 0);
-    }
-
     function isFunction( possibleFunction ) {
         return typeof(possibleFunction)===typeof(Function)
     }
@@ -1276,8 +1218,4 @@ function inIframe() {
     } catch (e) {
         return true;
     }
-}
-
-function inElectron() {
-    return navigator.userAgent.indexOf("Electron")!=-1;
 }

@@ -18,15 +18,6 @@
 	along with Imaginary Teleprompter.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-#touchControls {
-	z-index: 50;
-	position: fixed;
-	width: 100%;
-	height: 100%;
-	opacity: 0.5;
-	display: none;
-}
-
 body {
 	overflow: hidden;
 	background: #151613;
@@ -80,6 +71,7 @@ body {
 	padding: 0;
 	cursor: crosshair;
 	background: rgba(0,0,0,0);
+	touch-action: none;
 }
 
 .disable {

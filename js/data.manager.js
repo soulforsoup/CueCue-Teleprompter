@@ -18,69 +18,32 @@
 	along with Imaginary Teleprompter.  If not, see <https://www.gnu.org/licenses/>.
 */
 
-// Global variables
-var debug;
-var currentVersion = "2.3.4"
-function inElectron() {
-    return navigator.userAgent.indexOf("Electron")!=-1;
-}
+// Settings and data kept in this browser, shared by the editor and the prompter.
+var debug = false;
 
 var dataManager = {
-	getItem: function(key,item,local,force){
-		if (local === 'undefined')
-		    local = 0;
-		if (inElectron() && local == 2)
-		    httpRequest("GET", key, item,force);
-		else if (inElectron() || local == 1)
-		    item(localStorage.getItem(key));
-		else
-		    item(sessionStorage.getItem(key));
-    },
-    setItem: function (key,item,local) {
-		if (local === 'undefined')
-		    local = 0;
-		if (inElectron() && local == 2)
-		    httpRequest("POST",key,item,true);
-		else if (inElectron() || local == 1)
-		    localStorage.setItem(key, item);
-		else
-		    sessionStorage.setItem(key, item);
-    },
-    removeItem: function (key,local) {
-		if (local === 'undefined')
-		    local = 0;
-		if (inElectron() && local == 2)
-		    httpRequest("POST",key,item,true);
-		else if (inElectron() || local == 1)
-		    localStorage.removeItem(key);
-		else
-		    sessionStorage.removeItem(key);
-    },
-    clearAll: function () {
-    	// Other apps hosted on the same domain share this storage, so only remove our own data.
-    	[sessionStorage, localStorage].forEach(function(storage) {
-    		Object.keys(storage).forEach(function(key) {
-    			if (key.indexOf("IFTeleprompter") === 0)
-    				storage.removeItem(key);
-    		});
-    	});
-    }
-};
-
-
-function httpRequest(type,theUrl,data,force) {
-    if (data === 'undefined')
-	    data = "";
-    var xmlhttp = new XMLHttpRequest();   // new HttpRequest instance
-    xmlhttp.open(type, theUrl, force);
-    xmlhttp.setRequestHeader("Content-Type", "application/json");
-    
-    xmlhttp.onreadystatechange = function() {
-		if (xmlhttp.readyState == 4 && xmlhttp.status == 200) {
-		    if (type == "GET") {
-				data(xmlhttp.responseText);
-		    }
+	getItem: function(key) {
+		return localStorage.getItem(key);
+	},
+	// Like getItem, for values stored as JSON. Returns null if missing or unreadable.
+	getJSON: function(key) {
+		try {
+			return JSON.parse(localStorage.getItem(key));
+		} catch (err) {
+			return null;
 		}
-    }
-    xmlhttp.send(data);
-}
+	},
+	setItem: function(key, item) {
+		localStorage.setItem(key, item);
+	},
+	removeItem: function(key) {
+		localStorage.removeItem(key);
+	},
+	clearAll: function() {
+		// Other apps hosted on the same domain share this storage, so only remove our own data.
+		Object.keys(localStorage).forEach(function(key) {
+			if (key.indexOf("IFTeleprompter") === 0)
+				localStorage.removeItem(key);
+		});
+	}
+};

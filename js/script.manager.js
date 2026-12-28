@@ -285,7 +285,7 @@ var scriptManager = (function() {
             if (!canLeaveCurrent())
                 return;
             show((id !== GUIDE.id && scriptStore.get(id)) || GUIDE);
-            window.scrollTo(0, 0);
+            $id("promptcontainer").scrollTop = 0;
             toast("Opened \u201C" + current.name + "\u201D");
         }
         closeList();
@@ -455,9 +455,10 @@ var scriptManager = (function() {
     function iconButton(icon, label, action) {
         var button = document.createElement("button");
         button.type = "button";
-        button.className = "script-action glyphicon glyphicon-" + icon;
+        button.className = "icon-button";
         button.title = label;
         button.setAttribute("aria-label", label);
+        button.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#icon-' + icon + '"/></svg>';
         button.onclick = action;
         return button;
     }
@@ -489,7 +490,7 @@ var scriptManager = (function() {
             li.appendChild(iconButton("pencil", "Rename " + script.name, function() {
                 openNameDialog("rename", script);
             }));
-            li.appendChild(iconButton("download-alt", "Download " + script.name, function() {
+            li.appendChild(iconButton("download", "Download " + script.name, function() {
                 download(script.id);
             }));
             li.appendChild(iconButton("trash", "Delete " + script.name, function() {
@@ -580,6 +581,12 @@ var scriptManager = (function() {
             }
         }, true);
 
+        // A click outside the list closes it.
+        document.addEventListener("pointerdown", function(event) {
+            if (isListOpen() && !event.target.closest("#scriptPanel, #toggleScripts, dialog"))
+                closeList();
+        });
+
         window.addEventListener("storage", onStorage);
         // Phones may close a page in the background without any other warning.
         document.addEventListener("visibilitychange", function() {
@@ -617,8 +624,8 @@ var scriptManager = (function() {
         saveNow: saveNow,
         onEditorChange: onEditorChange,
         closeList: closeList,
-        isGuideOpen: function() {
-            return !!current.guide;
+        openGuide: function() {
+            open(GUIDE.id);
         },
         getContent: function() {
             return editor ? editor.getContent() : "";
