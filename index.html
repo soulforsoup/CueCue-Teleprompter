@@ -145,9 +145,9 @@
 					<label for="focus">Where you read</label>
 					<select id="focus">
 						<option value="1">Top (webcam)</option>
-						<option value="0" selected>Middle (professional prompter)</option>
+						<option value="0">Middle (professional prompter)</option>
 						<option value="2">Bottom (screen above the camera)</option>
-						<option value="3">Anywhere (no shading)</option>
+						<option value="3" selected>Anywhere (no shading)</option>
 						<option value="4">Anywhere, with clickable contents</option>
 					</select>
 				</div>
@@ -163,7 +163,7 @@
 			<h2>Scripts</h2>
 			<button type="button" id="closeScripts" class="icon-button" title="Close" aria-label="Close script list"><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button>
 		</div>
-		<p class="help">Kept in this browser only. Download the ones you can't afford to lose.</p>
+		<p class="help"><span id="copyInfo"></span> <button type="button" id="changeFolder" class="link">Change</button></p>
 		<div class="setting-buttons">
 			<button type="button" id="newScriptFromList" class="button small primary">New script</button>
 			<button type="button" id="importScripts" class="button small">Import files</button>
@@ -200,9 +200,29 @@
 	<dialog id="deleteDialog" aria-labelledby="deleteDialogTitle">
 		<h2 id="deleteDialogTitle">Delete script?</h2>
 		<p>&ldquo;<strong id="deleteDialogName"></strong>&rdquo; will be deleted from this browser. This can't be undone.</p>
+		<p id="deleteDialogFiles">Its file on your computer stays where it is.</p>
 		<div class="dialog-buttons">
 			<button type="button" class="button" data-close>Cancel</button>
 			<button type="button" class="button danger" id="deleteDialogConfirm">Delete</button>
+		</div>
+	</dialog>
+	<dialog id="copyDialog" aria-labelledby="copyDialogTitle" aria-describedby="copyDialogText">
+		<h2 id="copyDialogTitle"></h2>
+		<p id="copyDialogText"></p>
+		<p id="copyDialogError" class="status-error" role="alert"></p>
+		<div class="dialog-buttons">
+			<button type="button" class="button" id="cancelCopyDialog" data-close>Cancel</button>
+			<button type="button" class="button primary" id="reconnectFolder">Reconnect</button>
+			<button type="button" class="button primary" id="chooseFolder">Choose folder</button>
+		</div>
+		<p class="alternative">Can't use a folder? <button type="button" id="useDownloads" class="link">Download each script instead</button></p>
+	</dialog>
+	<dialog id="downloadDialog" aria-labelledby="downloadDialogTitle">
+		<h2 id="downloadDialogTitle">Download a copy first</h2>
+		<p>The latest version of &ldquo;<strong id="downloadDialogName"></strong>&rdquo; is only in this browser, and would be lost if its data is cleared. Download it to continue.</p>
+		<div class="dialog-buttons">
+			<button type="button" class="button" data-close>Cancel</button>
+			<button type="button" class="button primary" id="downloadDialogConfirm">Download and continue</button>
 		</div>
 	</dialog>
 	<dialog id="styleDialog" aria-labelledby="styleDialogTitle">
@@ -255,7 +275,7 @@
 	<li><em>Line spacing</em> is the distance between lines of the same paragraph. <em>Break spacing</em> is the distance to the next line after you press Enter. Changing one doesn't affect the other.</li>
 	<li>Mirror or rotate the script to match your teleprompter's glass.</li>
 	<li>To prompt on another screen, turn on the second window and drag it there. Edit the script while it runs, then click "Update".</li>
-	<li>Choose where you read: at the top for webcams, in the middle for professional prompters, or at the bottom for screens above the camera.</li>
+	<li>To shade everything except the part you read, choose where you read: at the top for webcams, in the middle for professional prompters, or at the bottom for screens above the camera.</li>
 	<li>Pick a colour style, or make your own.</li>
 	</ol>
 	<p><br></p>
@@ -273,7 +293,8 @@
 	<p><img alt="Arecibo sky" src="img/arecibo-sky.jpg"></p>
 	<p><br></p>
 	<h3>Saving</h3>
-	<p>Scripts save as you type, and the bar at the top tells you when. They're kept in this browser only, so download the important ones.</p>
+	<p>Scripts save as you type, and the bar at the top tells you when. In Chrome and Edge, they're also saved as files in a folder you choose. Other browsers can't do that, so you'll be asked to download a copy.</p>
+	<p>To get scripts back, or move them to another computer, use "Import files" in the "Scripts" list.</p>
 	</template>
 
 	<script src="js/data.manager.js"></script>
@@ -281,6 +302,7 @@
 	<script src="katex/katex.min.js"></script>
 	<script src="js/teleprompter-themes.js"></script>
 	<script src="js/script.editor.js"></script>
+	<script src="js/script.files.js"></script>
 	<script src="js/script.manager.js"></script>
 	<script src="js/editor.js"></script>
 </body>

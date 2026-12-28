@@ -23,7 +23,7 @@ var themes = (function() {
 	'use strict';
 
 	var KEY = "IFTeleprompterStyles",
-		DEFAULT_ID = "1";
+		DEFAULT_ID = "2";
 
 	// The ids match the positions older versions stored in the settings.
 	var BUILT_IN = [

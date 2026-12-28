@@ -283,6 +283,11 @@
         return true;
     }
 
+    function requestPrompting() {
+        if (!prompting && scriptManager.isReady())
+            scriptManager.beforePrompting(startPrompting);
+    }
+
     function startPrompting() {
         if (prompting || !scriptManager.isReady())
             return;
@@ -374,7 +379,7 @@
     });
 
     function initPrompting() {
-        $id("promptIt").onclick = startPrompting;
+        $id("promptIt").onclick = requestPrompting;
         $id("closeIt").onclick = stopPrompting;
         $id("updateIt").onclick = updatePrompter;
         [["slower", command.decVelocity], ["playPause", command.togglePlay], ["faster", command.incVelocity]].forEach(function(control) {
@@ -424,19 +429,21 @@
             if (prompting)
                 stopPrompting();
             else
-                startPrompting();
+                requestPrompting();
         } else
             return false;
         return true;
     }
 
     function factoryReset() {
-        if (!window.confirm("You've pressed F6. Do you want to reset Teleprompter? You will lose all your scripts, settings and custom styles."))
+        if (!window.confirm("You've pressed F6. Do you want to reset Teleprompter? You will lose all your scripts, settings and custom styles in this browser. Files in your folder are kept."))
             return;
         abandoned = true;
         scriptManager.abandon();
         dataManager.clearAll();
-        location.reload();
+        scriptFiles.forget().then(function() {
+            location.reload();
+        });
     }
 
     function onKeyDown(event) {

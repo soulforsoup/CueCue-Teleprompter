@@ -1,6 +1,8 @@
 CHANGELOG
 
 Modified-Teleprompter fork (changes to Imaginary Teleprompter made from 28.12.2026)
+> Every script now needs a copy outside of the browser. In Chrome and Edge they're saved as files in a folder you choose. Other browsers ask you to download them.
+> New defaults: yellow text on black, and no shading around the reading area.
 > Line spacing and break spacing (after pressing Enter) are now separate settings that don't affect each other.
 > New layout: a single top bar, and all the settings in a side panel, with a live preview that wraps lines like the prompter does.
 > On-screen buttons to control the prompter without a keyboard. The in-frame prompter now fills the screen.
