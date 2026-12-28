@@ -4,7 +4,7 @@ A free teleprompter that runs in your browser. There's nothing to install and no
 
 **[Open CueCue](https://cuecue.224888.xyz/)**
 
-[![Tests](https://github.com/soulforsoup/Modified-Teleprompter/actions/workflows/tests.yml/badge.svg)](https://github.com/soulforsoup/Modified-Teleprompter/actions/workflows/tests.yml)
+[![Tests](https://github.com/soulforsoup/CueCue-Teleprompter/actions/workflows/tests.yml/badge.svg)](https://github.com/soulforsoup/CueCue-Teleprompter/actions/workflows/tests.yml)
 
 ![The CueCue editor, with a script on the left and the settings on the right](img/screenshot.png)
 
