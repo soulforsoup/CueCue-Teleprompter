@@ -1,7 +1,7 @@
 # Modified Teleprompter
 A teleprompter that runs in your browser, with nothing to install: [soulforsoup.github.io/Modified-Teleprompter](https://soulforsoup.github.io/Modified-Teleprompter/)
 
-This is a modified version of [Imaginary Teleprompter](https://github.com/ImaginarySense/Imaginary-Teleprompter) by Imaginary Sense Inc. See the [changelog](CHANGELOG.txt) for what's different.
+This is a modified version of [Imaginary Teleprompter](https://github.com/ImaginarySense/Imaginary-Teleprompter) by Imaginary Sense Inc., modified since 28 December 2026. See the [changelog](CHANGELOG.txt) for what's different. It isn't made or endorsed by Imaginary Sense.
 
 Hosting
 -------------
@@ -9,10 +9,10 @@ It's a static website without a build step, so any web server or GitHub Pages ca
 
 Libraries
 -------------
-Both are included in this repository.
+Both are included in this repository, minified and unmodified. Their full source code is at the links.
 
-* [TinyMCE](https://www.tiny.cloud/) 8.12.0, the text editor (GPL 2 or later), in `tinymce/`
-* [KaTeX](https://katex.org/) 0.19.4, for equations (MIT), in `katex/`
+* [TinyMCE](https://www.tiny.cloud/) 8.12.0, the text editor (GPL 2 or later), in `tinymce/`. [Source code](https://github.com/tinymce/tinymce/tree/8.12.0)
+* [KaTeX](https://katex.org/) 0.19.4, for equations (MIT), in `katex/`. [Source code](https://github.com/KaTeX/KaTeX/tree/v0.19.4)
 
 ## Authors:
 *  Javier Cordero <javier@imaginary.tech>
@@ -26,5 +26,5 @@ Both are included in this repository.
 Imaginary Sense Inc. & Contributors
 
 ## License: 
-This software is under [GPL3](https://github.com/ImaginarySense/Imaginary-Teleprompter/blob/master/LICENSE) license.
+This software, including the modifications, is under the [GPL, version 3](LICENSE) or later, without any warranty. The images are under [CC BY 4.0](img/LICENSE).
   
