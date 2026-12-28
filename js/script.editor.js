@@ -288,6 +288,7 @@ var scriptEditor = (function() {
             selector: "#prompt",
             license_key: "gpl",
             inline: true,
+            skin: appearance.isDark() ? "oxide-dark" : "oxide",
             fixed_toolbar_container: "#toolbar",
             toolbar_persist: true,
             menubar: false,

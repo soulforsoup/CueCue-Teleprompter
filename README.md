@@ -15,6 +15,10 @@ These are included in this repository, minified and unmodified. Their full sourc
 * [KaTeX](https://katex.org/) 0.19.4, for equations (MIT), in `katex/`. [Source code](https://github.com/KaTeX/KaTeX/tree/v0.19.4)
 * [Mammoth](https://github.com/mwilliamson/mammoth.js) 1.13.1, to import Word documents (BSD 2-Clause), in `mammoth/`. [Source code](https://github.com/mwilliamson/mammoth.js/tree/1.13.1)
 
+Offline use
+-------------
+`sw.js` keeps a copy of the site in the browser. It always tries the network first, so changes show up without having to increase a version. New files that are needed offline should be added to its list.
+
 ## Authors:
 *  Javier Cordero <javier@imaginary.tech>
 *  Victor Ortiz <va2ron1@imaginary.tech>

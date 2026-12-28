@@ -44,7 +44,8 @@
         "previousAnchor": 18,
         "fastForward": 19,
         "rewind": 20,
-        "update": 21
+        "update": 21,
+        "restart": 22
     });
 
     // Any other key jumps to the marker with that name.
@@ -76,6 +77,8 @@
         prompterWindow = null,
         editorFocused = false,
         spacingChosen = false,      // False until line spacing is set in this version.
+        styleId = themes.DEFAULT_ID,
+        controlsTimer = null,
         abandoned = false;          // True after a factory reset: nothing may be saved.
 
     function $id(id) {
@@ -89,14 +92,15 @@
             var input = $id(id);
             document.querySelector('output[for="' + id + '"]').textContent =
                 Number(input.value).toFixed(input.dataset.decimals || 0) + (input.dataset.unit || "");
+            input.style.setProperty("--fill", (input.value - input.min) / (input.max - input.min) * 100 + "%");
         });
         var style = $id("prompt").style;
         style.setProperty("--text-size", $id("fontSize").value / 100);
         style.setProperty("--text-width", $id("promptWidth").value);
         style.setProperty("--line-spacing", $id("lineSpacing").value);
         style.setProperty("--break-spacing", $id("breakSpacing").value);
-        themes.apply($id("prompterStyle").value, $id("promptcontainer"));
-        $id("editStyle").disabled = !themes.isCustom($id("prompterStyle").value);
+        themes.apply(styleId, $id("promptcontainer"));
+        $id("editStyle").disabled = !themes.isCustom(styleId);
     }
 
     // May throw if the browser's storage is full.
@@ -104,7 +108,7 @@
         var data = {
             primary: Number($id("primary").value),
             secondary: Number($id("secondary").value),
-            prompterStyle: $id("prompterStyle").value,
+            prompterStyle: styleId,
             focusMode: Number($id("focus").value),
             timer: $id("timer").checked,
             spacingChosen: spacingChosen
@@ -152,8 +156,13 @@
         $id("settings").addEventListener("input", function(event) {
             if (event.target.id === "lineSpacing")
                 spacingChosen = true;
+            else if (event.target.name === "prompterStyle")
+                styleId = event.target.value;
+            else if (event.target.name === "appearance")
+                appearance.set(event.target.value);
             showSettings();
         });
+        document.querySelector('[name="appearance"][value="' + appearance.get() + '"]').checked = true;
         $id("settings").addEventListener("change", rememberSettings);
         window.addEventListener("pagehide", rememberSettings);
 
@@ -206,16 +215,30 @@
     /* Colour styles */
 
     function listStyles(selected) {
-        var select = $id("prompterStyle");
-        select.textContent = "";
+        var box = $id("prompterStyles");
+        styleId = selected;
+        box.textContent = "";
         themes.list().forEach(function(theme) {
-            select.add(new Option(theme.name, theme.id, false, theme.id === selected));
+            var label = document.createElement("label"),
+                input = document.createElement("input"),
+                sample = document.createElement("span");
+            input.type = "radio";
+            input.name = "prompterStyle";
+            input.value = theme.id;
+            input.checked = theme.id === selected;
+            input.setAttribute("aria-label", theme.name);
+            sample.textContent = "Aa";
+            sample.style.color = theme.color;
+            sample.style.background = theme.background;
+            label.title = theme.name;
+            label.append(input, sample);
+            box.appendChild(label);
         });
     }
 
     function openStyleDialog(theme) {
         var dialog = $id("styleDialog"),
-            base = theme || themes.get($id("prompterStyle").value);
+            base = theme || themes.get(styleId);
 
         function preview() {
             $id("stylePreview").style.color = $id("styleColor").value;
@@ -308,6 +331,8 @@
         scriptManager.closeList();
         $id("prompterControls").hidden = false;
         $id("prompterControls").classList.toggle("external", !here);
+        showStatus({ progress: 0, playing: true, timeLeft: null });
+        showControls();
         $id("updateIt").hidden = here;
         $id("promptIt").disabled = true;
         if (here) {
@@ -333,6 +358,29 @@
         $id("prompterControls").hidden = true;
         $id("promptIt").disabled = false;
         $id("promptIt").focus();
+    }
+
+    // Over the script the controls only show up when they're needed.
+    function showControls() {
+        $id("prompterControls").classList.add("visible");
+        clearTimeout(controlsTimer);
+        controlsTimer = setTimeout(function() {
+            if ($id("prompterControls").matches(":hover, :focus-within"))
+                showControls();
+            else
+                $id("prompterControls").classList.remove("visible");
+        }, 3000);
+    }
+
+    function showStatus(status) {
+        var percentage = Math.round(status.progress * 100),
+            seconds = Math.round(status.timeLeft / 1000);
+        $id("prompterProgress").setAttribute("aria-valuenow", percentage);
+        $id("prompterProgress").firstElementChild.style.width = status.progress * 100 + "%";
+        $id("prompterTime").textContent = status.timeLeft === null ? "\u2013:\u2013\u2013" :
+            Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
+        $id("playPause").setAttribute("aria-label", status.playing ? "Pause" : "Resume");
+        $id("playPause").querySelector("use").setAttribute("href", status.playing ? "#icon-pause" : "#icon-play");
     }
 
     function updatePrompter() {
@@ -364,6 +412,15 @@
         if (location.protocol !== "file:" && event.origin !== location.origin)
             return;
         var message = event.data;
+        if (prompting && message && message.status) {
+            // With two prompters, follow the one in this window.
+            if (event.source === (inFrame ? $id("teleprompterframe").contentWindow : prompterWindow)) {
+                showStatus(message.status);
+                if (message.status.active)
+                    showControls();
+            }
+            return;
+        }
         if (!prompting || !message || typeof message.request !== "number")
             return;
         if (message.request === command.restoreEditor)
@@ -377,7 +434,8 @@
         $id("promptIt").onclick = startPrompting;
         $id("closeIt").onclick = stopPrompting;
         $id("updateIt").onclick = updatePrompter;
-        [["slower", command.decVelocity], ["playPause", command.togglePlay], ["faster", command.incVelocity]].forEach(function(control) {
+        [["slower", command.decVelocity], ["playPause", command.togglePlay], ["faster", command.incVelocity],
+            ["restart", command.restart], ["smallerText", command.decFont], ["largerText", command.incFont]].forEach(function(control) {
             $id(control[0]).onclick = function() {
                 broadcast({ request: control[1] });
                 if (inFrame)
@@ -473,9 +531,13 @@
             openStyleDialog(null);
         };
         $id("editStyle").onclick = function() {
-            openStyleDialog(themes.get($id("prompterStyle").value));
+            openStyleDialog(themes.get(styleId));
         };
         document.addEventListener("keydown", onKeyDown);
+        $id("prompterControls").addEventListener("pointermove", showControls);
+        // Keeps the site working offline.
+        if ("serviceWorker" in navigator)
+            navigator.serviceWorker.register("sw.js").catch(console.warn);
         scriptManager.init();
         scriptEditor.create({
             toggleFullscreen: toggleFullscreen,

@@ -171,6 +171,7 @@ var scriptManager = (function() {
 
     var AUTOSAVE_DELAY = 800,
         MAX_NAME_LENGTH = 120,
+        WORDS_PER_MINUTE = 140, // A common pace for speeches.
         GUIDE = { id: "guide", name: "Instructions", guide: true };
 
     var editor = null,          // Set once the text editor is ready.
@@ -239,7 +240,8 @@ var scriptManager = (function() {
 
     function updateWordCount() {
         var words = editor ? editor.countWords() : 0;
-        $id("scriptWords").textContent = words + (words === 1 ? " word" : " words");
+        $id("scriptWords").textContent = words + (words === 1 ? " word" : " words") +
+            (words ? " \u00B7 about " + Math.max(1, Math.round(words / WORDS_PER_MINUTE)) + " min" : "");
     }
 
     /* Saving */

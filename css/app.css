@@ -19,11 +19,42 @@
 */
 
 :root {
-	--accent: #5B3E8C;
-	--ink: #26222E;
-	--muted: #5F5A69;
-	--line: #D9D5E0;
-	--surface: #FFF;
+	color-scheme: light;
+	--accent: #5B45E0;
+	--accent-hover: #4A35C9;
+	--accent-text: #5B45E0;
+	--accent-soft: #ECE9FD;
+	--ink: #1B1A21;
+	--muted: #65626F;
+	--line: #E3E1E9;
+	--field-line: #97939F;
+	--surface: #FFFFFF;
+	--stage: #F3F2F6;
+	--hover: rgba(30,20,70,0.06);
+	--good: #1A7436;
+	--warn: #8A5A00;
+	--bad: #B3261E;
+	--shadow: 0 12px 40px rgba(20,15,40,0.22);
+	--radius: 10px;
+}
+
+:root[data-theme="dark"] {
+	color-scheme: dark;
+	--accent: #6A55EE;
+	--accent-hover: #7D6AF5;
+	--accent-text: #B0A4FF;
+	--accent-soft: #2E2A4D;
+	--ink: #EFEDF4;
+	--muted: #A5A1B0;
+	--line: #34323D;
+	--field-line: #7A7687;
+	--surface: #1D1C23;
+	--stage: #131217;
+	--hover: rgba(255,255,255,0.08);
+	--good: #6FD08C;
+	--warn: #F0BC5E;
+	--bad: #FF9088;
+	--shadow: 0 12px 40px rgba(0,0,0,0.6);
 }
 
 * {
@@ -34,6 +65,14 @@
 	display: none !important;
 }
 
+.visually-hidden {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+
 /* The bar and the panels stay in place. Only the script scrolls. */
 body {
 	display: flex;
@@ -41,9 +80,15 @@ body {
 	height: 100vh;
 	height: 100dvh;
 	overflow: hidden;
-	background: var(--surface);
+	background: var(--stage);
 	color: var(--ink);
-	font: 14px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+	font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+	-webkit-font-smoothing: antialiased;
+}
+
+fieldset {
+	min-width: 0;
+	border: 0;
 }
 
 /* Controls */
@@ -51,53 +96,48 @@ body {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	gap: 6px;
+	gap: 7px;
 	min-height: 36px;
 	padding: 0 12px;
 	border: 1px solid var(--line);
-	border-radius: 6px;
+	border-radius: 9px;
 	background: var(--surface);
 	color: var(--ink);
 	font: inherit;
+	font-weight: 500;
 	white-space: nowrap;
 	cursor: pointer;
+	transition: background 0.12s, border-color 0.12s;
 }
 
 .button:hover:not(:disabled) {
-	border-color: var(--accent);
-	background: #F4F0FA;
+	background: linear-gradient(var(--hover), var(--hover)) var(--surface);
 }
 
 .button:disabled {
-	opacity: 0.45;
+	opacity: 0.4;
 	cursor: default;
 }
 
 .button.primary {
-	border-color: var(--accent);
+	border-color: transparent;
 	background: var(--accent);
 	color: #FFF;
 	font-weight: 600;
 }
 
 .button.primary:hover:not(:disabled) {
-	background: #472E72;
+	background: var(--accent-hover);
 }
 
 .button.danger {
-	border-color: #B3261E;
-	color: #B3261E;
+	color: var(--bad);
 }
 
 .button.small {
 	min-height: 32px;
-	padding: 0 10px;
+	padding: 0 11px;
 	font-size: 13px;
-}
-
-.button[aria-expanded="true"] {
-	border-color: var(--accent);
-	background: #EAE2F6;
 }
 
 .icon {
@@ -106,7 +146,7 @@ body {
 	height: 18px;
 	fill: none;
 	stroke: currentColor;
-	stroke-width: 2;
+	stroke-width: 1.8;
 	stroke-linecap: round;
 	stroke-linejoin: round;
 }
@@ -119,14 +159,14 @@ body {
 	width: 34px;
 	height: 36px;
 	border: 0;
-	border-radius: 6px;
+	border-radius: 8px;
 	background: none;
 	color: var(--muted);
 	cursor: pointer;
 }
 
 .icon-button:hover {
-	background: rgba(91,62,140,0.12);
+	background: var(--hover);
 	color: var(--ink);
 }
 
@@ -134,35 +174,71 @@ body {
 	padding: 4px;
 	border: 0;
 	background: none;
-	color: var(--accent);
+	color: var(--accent-text);
 	font: inherit;
 	text-decoration: underline;
+	text-underline-offset: 2px;
 	cursor: pointer;
 }
 
 :is(button, input, select, a):focus-visible {
-	outline: 2px solid var(--accent);
+	outline: 2px solid var(--accent-text);
 	outline-offset: 2px;
 }
 
 select,
 input[type="text"] {
 	width: 100%;
-	min-height: 36px;
-	padding: 0 8px;
-	border: 1px solid #A39DAF;
-	border-radius: 6px;
+	min-height: 38px;
+	padding: 0 10px;
+	border: 1px solid var(--field-line);
+	border-radius: 9px;
 	background: var(--surface);
 	color: var(--ink);
 	font: inherit;
 }
 
 input[type="range"] {
+	--track: linear-gradient(to right, var(--accent-text) var(--fill, 50%), var(--line) var(--fill, 50%));
+	-webkit-appearance: none;
+	appearance: none;
 	width: 100%;
-	height: 24px;
+	height: 26px;
 	margin: 0;
-	accent-color: var(--accent);
+	border-radius: 6px;
+	background: none;
 	cursor: pointer;
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+	height: 4px;
+	border-radius: 2px;
+	background: var(--track);
+}
+
+input[type="range"]::-moz-range-track {
+	height: 4px;
+	border-radius: 2px;
+	background: var(--track);
+}
+
+input[type="range"]::-webkit-slider-thumb {
+	-webkit-appearance: none;
+	width: 18px;
+	height: 18px;
+	margin-top: -7px;
+	border: 2px solid var(--accent-text);
+	border-radius: 50%;
+	background: var(--surface);
+}
+
+input[type="range"]::-moz-range-thumb {
+	box-sizing: border-box;
+	width: 18px;
+	height: 18px;
+	border: 2px solid var(--accent-text);
+	border-radius: 50%;
+	background: var(--surface);
 }
 
 .help {
@@ -175,21 +251,45 @@ input[type="range"] {
 	display: flex;
 	flex: none;
 	align-items: center;
-	gap: 8px;
-	padding: 8px 12px;
-	border-bottom: 1px solid var(--line);
+	gap: 4px;
+	padding: 10px 14px;
+	padding-top: max(10px, env(safe-area-inset-top));
+}
+
+#appbar .button:not(.primary) {
+	border-color: transparent;
+	background: none;
+}
+
+#appbar .button:not(.primary):hover:not(:disabled) {
+	background: var(--hover);
+}
+
+#appbar .button[aria-expanded="true"] {
+	background: var(--accent-soft);
+	color: var(--accent-text);
 }
 
 #logo {
-	width: auto;
-	height: 30px;
-	margin-right: 6px;
+	display: flex;
+	align-items: center;
+	gap: 9px;
+	margin-right: 14px;
+	font-size: 16px;
+	font-weight: 700;
+	letter-spacing: -0.01em;
+}
+
+#logo img {
+	display: block;
 }
 
 #scriptInfo {
 	flex: 1;
 	min-width: 0;
-	padding: 0 8px;
+	margin-left: 6px;
+	padding-left: 16px;
+	border-left: 1px solid var(--line);
 }
 
 #scriptTitle {
@@ -203,27 +303,39 @@ input[type="range"] {
 
 #scriptStatus {
 	display: block;
-	font-size: 13px;
+	font-size: 12.5px;
 }
 
 .status-dot {
 	display: inline-block;
-	width: 9px;
-	height: 9px;
+	width: 7px;
+	height: 7px;
 	margin-right: 6px;
 	border-radius: 50%;
 	background: currentColor;
+	vertical-align: 1px;
 }
 
 .status-guide { color: var(--muted); }
-.status-saved { color: #1E7034; }
-.status-unsaved { color: #8A5A00; }
-.status-error { color: #B3261E; font-weight: 600; }
+.status-saved { color: var(--good); }
+.status-unsaved { color: var(--warn); }
+.status-error { color: var(--bad); font-weight: 600; }
 
 #scriptWords {
-	font-size: 13px;
+	margin: 0 8px;
+	font-size: 12.5px;
 	color: var(--muted);
 	white-space: nowrap;
+}
+
+#promptIt {
+	margin-left: 8px;
+	padding: 0 16px 0 12px;
+}
+
+#promptIt .icon {
+	width: 16px;
+	height: 16px;
 }
 
 /* Editor and settings, side by side */
@@ -231,7 +343,17 @@ input[type="range"] {
 	position: relative;
 	display: flex;
 	flex: 1;
+	gap: 12px;
 	min-height: 0;
+	padding: 0 14px 14px;
+	padding-bottom: max(14px, env(safe-area-inset-bottom));
+}
+
+#editorcontainer,
+#settings {
+	border: 1px solid var(--line);
+	border-radius: 14px;
+	background: var(--surface);
 }
 
 #editorcontainer {
@@ -239,6 +361,7 @@ input[type="range"] {
 	flex: 1;
 	flex-direction: column;
 	min-width: 0;
+	overflow: hidden;
 }
 
 #toolbar {
@@ -250,6 +373,21 @@ input[type="range"] {
 #toolbar .tox-tinymce {
 	border: 0;
 	border-radius: 0;
+}
+
+#toolbar .tox-editor-header,
+#toolbar .tox-toolbar__primary,
+#toolbar .tox-toolbar-overlord {
+	background: var(--surface);
+}
+
+#toolbar .tox-tbtn:not(:hover, .tox-tbtn--enabled) {
+	background: none;
+}
+
+.tox .tox-tbtn--enabled,
+.tox .tox-tbtn--enabled:hover {
+	background: var(--accent-soft) !important;
 }
 
 /* The editor is a scaled copy of the prompter: sizes that the prompter takes from its
@@ -272,7 +410,7 @@ input[type="range"] {
 	margin: 0 auto;
 	padding: 0.4em 0;
 	outline: none;
-	box-shadow: -1px 0 rgba(128,128,128,0.5), 1px 0 rgba(128,128,128,0.5);
+	box-shadow: -1px 0 rgba(128,128,128,0.35), 1px 0 rgba(128,128,128,0.35);
 	font-size: calc(var(--text-size) * 5cqw);
 	overflow-wrap: break-word;
 	caret-color: currentColor !important;
@@ -295,11 +433,10 @@ input[type="range"] {
 /* Settings */
 #settings {
 	flex: none;
-	width: 300px;
-	padding: 14px 16px;
+	width: 304px;
+	padding: 14px 18px;
 	overflow-y: auto;
-	border-left: 1px solid var(--line);
-	background: #FAF9FC;
+	scrollbar-width: thin;
 }
 
 #settings:not(.open) {
@@ -310,35 +447,38 @@ input[type="range"] {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	margin-bottom: 6px;
+	margin-bottom: 4px;
 }
 
 .panel-header h2 {
-	font-size: 19px;
-	font-weight: 600;
+	font-size: 18px;
+	font-weight: 650;
+	letter-spacing: -0.01em;
 }
 
 #settings section {
-	padding: 12px 0;
+	padding: 14px 0 6px;
+}
+
+#settings section + section {
 	border-top: 1px solid var(--line);
 }
 
 #settings h3 {
 	margin-bottom: 10px;
 	font-size: 14px;
-	font-weight: 700;
-	color: var(--accent);
+	font-weight: 650;
 }
 
 .setting {
 	display: flex;
 	flex-wrap: wrap;
 	justify-content: space-between;
-	margin-bottom: 12px;
+	margin-bottom: 14px;
 }
 
-.setting label {
-	font-weight: 500;
+.setting :is(label, legend) {
+	color: var(--ink);
 }
 
 .setting output {
@@ -347,31 +487,139 @@ input[type="range"] {
 }
 
 .setting select {
-	margin-top: 4px;
+	margin-top: 5px;
 }
 
 .setting .help {
 	width: 100%;
 }
 
-.checkbox {
+.switch {
 	display: flex;
+	flex: 1;
 	align-items: center;
-	gap: 8px;
+	justify-content: space-between;
 	min-height: 28px;
 	cursor: pointer;
 }
 
-.checkbox input {
+.switch input {
+	-webkit-appearance: none;
+	appearance: none;
+	position: relative;
+	width: 40px;
+	height: 24px;
+	margin: 0;
+	border-radius: 12px;
+	background: var(--field-line);
+	cursor: pointer;
+	transition: background 0.15s;
+}
+
+.switch input::before {
+	content: "";
+	position: absolute;
+	top: 3px;
+	left: 3px;
 	width: 18px;
 	height: 18px;
-	accent-color: var(--accent);
+	border-radius: 50%;
+	background: #FFF;
+	transition: transform 0.15s;
+}
+
+.switch input:checked {
+	background: var(--accent);
+}
+
+.switch input:checked::before {
+	transform: translateX(16px);
+}
+
+/* Colour styles */
+#prompterStyles {
+	display: grid;
+	grid-template-columns: repeat(5, 1fr);
+	gap: 8px;
+	width: 100%;
+	margin-top: 8px;
+}
+
+#prompterStyles label {
+	position: relative;
+	cursor: pointer;
+}
+
+#prompterStyles input {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	margin: 0;
+	opacity: 0;
+	cursor: pointer;
+}
+
+#prompterStyles span {
+	display: block;
+	border-radius: 9px;
+	box-shadow: inset 0 0 0 1px var(--field-line);
+	font-weight: 600;
+	line-height: 40px;
+	text-align: center;
+}
+
+#prompterStyles input:checked + span {
+	outline: 2px solid var(--accent-text);
+	outline-offset: 2px;
+}
+
+#prompterStyles input:focus-visible + span {
+	outline: 3px solid var(--ink);
+	outline-offset: 2px;
+}
+
+.segmented {
+	display: grid;
+	grid-auto-flow: column;
+	grid-auto-columns: 1fr;
+	width: 100%;
+	padding: 3px;
+	border-radius: 10px;
+	background: var(--stage);
+}
+
+.segmented label {
+	position: relative;
+	padding: 6px;
+	border-radius: 8px;
+	text-align: center;
+	cursor: pointer;
+}
+
+.segmented input {
+	position: absolute;
+	opacity: 0;
+}
+
+.segmented label:has(:checked) {
+	background: var(--accent-soft);
+	color: var(--accent-text);
+	font-weight: 600;
+}
+
+.segmented label:has(:focus-visible) {
+	outline: 2px solid var(--accent-text);
 }
 
 .setting-buttons {
 	display: flex;
 	gap: 8px;
-	margin-top: 8px;
+	margin-top: 10px;
+}
+
+fieldset.setting {
+	display: block;
 }
 
 .settings-footer {
@@ -387,48 +635,50 @@ input[type="range"] {
 	bottom: 0;
 	left: 0;
 	z-index: 1000;
-	width: 360px;
+	width: 380px;
 	max-width: 92vw;
-	padding: 14px 16px;
+	padding: 16px 18px;
+	padding-top: max(16px, env(safe-area-inset-top));
 	overflow-y: auto;
 	background: var(--surface);
 	visibility: hidden;
 	transform: translateX(-100%);
-	transition: transform 0.2s ease, visibility 0.2s;
+	transition: transform 0.22s cubic-bezier(0.2,0.8,0.2,1), visibility 0.22s;
 }
 
 #scriptPanel.open {
 	visibility: visible;
 	transform: none;
-	box-shadow: 0 0 0 100vmax rgba(20,15,30,0.35);
+	box-shadow: 0 0 0 100vmax rgba(10,8,20,0.45);
 }
 
 #scriptList {
-	margin-top: 14px;
+	margin: 16px -8px 0;
 	list-style: none;
 }
 
 #scriptList li {
 	display: flex;
 	align-items: center;
-	border-left: 3px solid transparent;
-	border-radius: 4px;
+	margin-bottom: 2px;
+	padding-right: 4px;
+	border-radius: var(--radius);
 }
 
 #scriptList li:hover {
-	background: #F4F0FA;
+	background: var(--hover);
 }
 
 #scriptList li.current {
-	border-left-color: var(--accent);
-	background: #EAE2F6;
+	background: var(--accent-soft);
 }
 
 .script-open {
 	flex: 1;
 	min-width: 0;
-	padding: 9px 10px;
+	padding: 10px;
 	border: 0;
+	border-radius: var(--radius);
 	background: none;
 	color: var(--ink);
 	font: inherit;
@@ -438,7 +688,7 @@ input[type="range"] {
 
 .script-name {
 	display: block;
-	font-weight: 500;
+	font-weight: 550;
 	overflow-wrap: anywhere;
 }
 
@@ -468,58 +718,123 @@ input[type="range"] {
 	border: 0;
 }
 
-/* Kept dim, to not distract whoever is reading. */
+/* Dark whatever the theme is, to not distract whoever is reading. */
 #prompterControls {
 	position: fixed;
-	right: 12px;
-	bottom: 12px;
+	bottom: max(18px, env(safe-area-inset-bottom));
+	left: 50%;
 	z-index: 1060;
 	display: flex;
-	gap: 6px;
-	padding: 6px;
-	border-radius: 10px;
-	background: rgba(40,35,50,0.85);
-	opacity: 0.3;
-	transition: opacity 0.2s;
+	align-items: center;
+	gap: 2px;
+	max-width: calc(100vw - 16px);
+	padding: 8px;
+	border: 1px solid rgba(255,255,255,0.16);
+	border-radius: 16px;
+	background: rgba(28,26,36,0.94);
+	color: #FFF;
+	box-shadow: 0 8px 30px rgba(0,0,0,0.5);
+	opacity: 0;
+	pointer-events: none;
+	transform: translateX(-50%);
+	transition: opacity 0.25s;
 }
 
-#prompterControls:hover,
-#prompterControls:focus-within,
-#prompterControls.external {
+#prompterControls.visible,
+#prompterControls.external,
+#prompterControls:focus-within {
 	opacity: 1;
+	pointer-events: auto;
 }
 
-/* With the prompter on another screen, stay clear of the settings. */
-#prompterControls.external {
-	right: auto;
-	left: 12px;
+#prompterProgress {
+	position: absolute;
+	top: -1px;
+	right: 16px;
+	left: 16px;
+	height: 3px;
+	border-radius: 2px;
+	background: rgba(255,255,255,0.2);
+	overflow: hidden;
 }
 
-#prompterControls .button {
+#prompterProgress span {
+	display: block;
+	height: 100%;
+	background: #FFE34D;
+}
+
+.control {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 7px;
 	min-width: 44px;
-	min-height: 44px;
+	height: 44px;
+	border: 0;
+	border-radius: 10px;
+	background: none;
+	color: inherit;
+	font: inherit;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.control:hover {
+	background: rgba(255,255,255,0.14);
+}
+
+.control:focus-visible {
+	outline-color: #FFF;
+	outline-offset: -2px;
+}
+
+.control .icon {
+	width: 20px;
+	height: 20px;
+}
+
+.control small { font-size: 13px; }
+.control big { font-size: 20px; }
+
+.control.wide {
+	padding: 0 14px;
+}
+
+#playPause {
+	background: #FFF;
+	color: #1B1A21;
+}
+
+#prompterTime {
+	min-width: 58px;
+	color: #CFCBDB;
+	font-variant-numeric: tabular-nums;
+	text-align: center;
 }
 
 /* Short messages: opened, saved, deleted... */
 #scriptToast {
 	position: fixed;
-	bottom: 28px;
+	bottom: 34px;
 	left: 50%;
 	z-index: 1100;
 	max-width: 90vw;
 	padding: 10px 18px;
-	border-radius: 6px;
-	background: var(--ink);
+	border: 1px solid rgba(255,255,255,0.14);
+	border-radius: var(--radius);
+	background: #26242F;
 	color: #FFF;
-	box-shadow: 0 2px 12px rgba(0,0,0,0.4);
+	box-shadow: 0 4px 20px rgba(0,0,0,0.35);
 	opacity: 0;
 	pointer-events: none;
-	transform: translateX(-50%);
-	transition: opacity 0.2s;
+	transform: translate(-50%, 6px);
+	transition: opacity 0.2s, transform 0.2s;
 }
 
 #scriptToast.visible {
 	opacity: 1;
+	transform: translate(-50%, 0);
 }
 
 /* Dialogs */
@@ -527,21 +842,24 @@ dialog {
 	width: 440px;
 	max-width: 92vw;
 	margin: auto;
-	padding: 20px;
-	border: 0;
-	border-radius: 10px;
+	padding: 22px;
+	border: 1px solid var(--line);
+	border-radius: 16px;
+	background: var(--surface);
 	color: var(--ink);
+	box-shadow: var(--shadow);
 	overflow-wrap: anywhere;
 }
 
 dialog::backdrop {
-	background: rgba(20,15,30,0.55);
+	background: rgba(10,8,20,0.5);
 }
 
 dialog h2 {
-	margin-bottom: 14px;
-	font-size: 20px;
-	font-weight: 600;
+	margin-bottom: 12px;
+	font-size: 19px;
+	font-weight: 650;
+	letter-spacing: -0.01em;
 }
 
 dialog p {
@@ -549,14 +867,18 @@ dialog p {
 }
 
 dialog a {
-	color: var(--accent);
+	color: var(--accent-text);
+}
+
+dialog input[type="text"] {
+	margin-top: 5px;
 }
 
 .dialog-buttons {
 	display: flex;
 	justify-content: flex-end;
 	gap: 8px;
-	margin-top: 18px;
+	margin-top: 20px;
 }
 
 #reminderList {
@@ -581,16 +903,16 @@ dialog a {
 	display: block;
 	width: 80px;
 	height: 38px;
-	margin-top: 4px;
-	padding: 2px;
-	border: 1px solid #A39DAF;
-	border-radius: 6px;
+	margin-top: 5px;
+	padding: 3px;
+	border: 1px solid var(--field-line);
+	border-radius: 9px;
 	background: none;
 	cursor: pointer;
 }
 
 #stylePreview {
-	border-radius: 6px;
+	border-radius: var(--radius);
 	overflow: hidden;
 	font-size: 26px;
 	text-align: center;
@@ -609,51 +931,73 @@ dialog a {
 #equation-preview {
 	min-height: 60px;
 	padding: 12px;
-	border: 1px solid #CCC;
-	border-radius: 4px;
+	border: 1px solid var(--line);
+	border-radius: 6px;
 	font-size: 20px !important;
 	text-align: center;
 	overflow: auto;
 }
 
 #equation-preview.equation-error {
-	color: #B3261E;
+	color: var(--bad);
 	font-size: 14px !important;
 }
 
-/* Smaller windows: first the logo and labels go, then the settings cover the script. */
-@media (max-width: 1100px) {
-	#logo,
-	#scriptWords,
+/* Smaller windows: first the labels go, then the settings cover the script. */
+@media (max-width: 1440px) {
 	#saveScript .label,
 	#downloadScript .label {
 		display: none;
 	}
 }
 
-@media (max-width: 760px) {
-	#appbar {
-		flex-wrap: wrap;
-		gap: 6px;
-		padding: 8px;
+@media (max-width: 1180px) {
+	#logo span,
+	#scriptWords {
+		display: none;
 	}
 
+	#logo {
+		margin-right: 6px;
+	}
+}
+
+@media (max-width: 760px) {
+	#logo,
 	#appbar .label {
 		display: none;
 	}
 
+	#appbar {
+		flex-wrap: wrap;
+		padding: 8px 10px;
+		padding-top: max(8px, env(safe-area-inset-top));
+	}
+
 	#appbar .button {
-		min-width: 40px;
-		min-height: 40px;
+		min-width: 44px;
+		min-height: 44px;
 	}
 
 	#scriptInfo {
 		order: 1;
 		flex-basis: 100%;
+		margin: 0;
+		padding: 2px 6px;
+		border: 0;
 	}
 
 	#promptIt {
 		margin-left: auto;
+	}
+
+	#workspace {
+		padding: 0;
+	}
+
+	#editorcontainer {
+		border-width: 1px 0 0;
+		border-radius: 0;
 	}
 
 	#settings {
@@ -664,13 +1008,28 @@ dialog a {
 		z-index: 900;
 		width: 320px;
 		max-width: 100%;
-		box-shadow: 0 0 24px rgba(0,0,0,0.35);
+		border-radius: 14px 0 0 0;
+		box-shadow: var(--shadow);
+	}
+
+	#scriptList .icon-button {
+		width: 40px;
+		height: 44px;
+	}
+
+	/* These are also in the settings, or have a gesture. */
+	#smallerText,
+	#largerText {
+		display: none;
+	}
+
+	.control.wide {
+		padding: 0 10px;
 	}
 }
 
 @media (prefers-reduced-motion: reduce) {
-	#scriptPanel,
-	#scriptToast {
-		transition: none;
+	* {
+		transition: none !important;
 	}
 }

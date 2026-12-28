@@ -51,7 +51,8 @@
         "previousAnchor":18,
         "fastForward":19,
         "rewind":20,
-        "update":21
+        "update":21,
+        "restart":22
     });
 
     // Global constants
@@ -189,6 +190,9 @@
         touchOverlay.addEventListener( "pointerleave", pointerInactive );
         touchOverlay.addEventListener( "pointermove", pointerMove );
 
+        keepScreenOn();
+        setInterval(sendStatus, 250, false);
+
         // Wait a moment to prevent possible asynchronic CSS issues.
         window.setTimeout( function() {
             setScreenHeight();
@@ -281,8 +285,12 @@
 
     function pointerInactive() {
         if (pointer.active) {
-            if ( !pointer.moved )
-                toggleTouchControls();
+            // A click or a tap, instead of dragging the script.
+            if ( !pointer.moved ) {
+                pointer.active = false;
+                toggleAnimation();
+                return;
+            }
             if (debug) console.log("Pointer inactive") && false;
             pointer.moved = false;
             pointer.active = false;
@@ -304,6 +312,9 @@
             var argument,
                 pointerCurrPos = event.clientY,
                 distance = pointerCurrPos-pointer.startposition;
+            // Fingers are never completely still.
+            if (!pointer.moved && Math.abs(distance) < 8)
+                return;
             pointer.moved = true;
             pointer.delta = pointerCurrPos-pointer.previousposition;
             pointer.deltaTime = pointer.deltaTime;
@@ -1071,6 +1082,9 @@
                 case command.fastForward :
                     internalFastForward();
                     break;
+                case command.restart :
+                    internalRestart();
+                    break;
                 case command.rewind :
                     internalRewind();
                     break;
@@ -1093,9 +1107,55 @@
         setTimeout(resetCap, inputCapDelay);
     }
 
-    function toggleTouchControls() {
-
+    function internalRestart() {
+        animate(0, flipV ? -promptHeight+screenHeight : 0);
+        timer.reset();
+        play = true;
+        if (x < 1)
+            x = 2;
+        updateVelocity();
+        resumeAnimation();
+        timeout(0.5, syncPrompters);
     }
+
+    // Tells the editor how it's going, for its controls.
+    function sendStatus(active) {
+        var length = promptHeight-screenHeight,
+            position = getCurrPos(),
+            progress = length > 0 ? -position/length : 0,
+            playing = play && velocity !== 0;
+        if (flipV)
+            progress = 1-progress;
+        editor.postMessage( { 'status': {
+            progress: Math.min(Math.max(progress, 0), 1),
+            playing: playing,
+            timeLeft: velocity > 0 ? getRemainingTime(getDestination(position), position) : null,
+            active: active
+        } }, getDomain() );
+    }
+
+    var idleTimer = null;
+
+    // Hides the cursor, and lets the editor hide its controls, when the mouse isn't used.
+    window.addEventListener("pointermove", onActivity);
+    window.addEventListener("pointerdown", onActivity);
+    function onActivity() {
+        document.body.classList.remove("idle");
+        clearTimeout(idleTimer);
+        idleTimer = setTimeout(function() {
+            document.body.classList.add("idle");
+        }, 3000);
+        if (timer)
+            sendStatus(true);
+    }
+
+    // Phones and laptops would turn off the screen, since nobody touches them while reading.
+    function keepScreenOn() {
+        if (navigator.wakeLock && document.visibilityState === "visible")
+            navigator.wakeLock.request("screen").catch(function() {});
+    }
+    // The browser lets go of it whenever the page is hidden.
+    document.addEventListener("visibilitychange", keepScreenOn);
 
     document.onkeydown = function( event ) {
         var key;
