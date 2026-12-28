@@ -19,6 +19,12 @@
 	along with Imaginary Teleprompter.  If not, see <https://www.gnu.org/licenses/>.
 */
 
+// Other sites can't embed the editor, to trick people into clicking on it. The header that
+// prevents this can't be set on GitHub Pages, and browsers ignore it inside of a page.
+if (window.top !== window.self)
+	document.documentElement.style.display = "none";
+
+
 // Light or dark interface. Loaded before the page is drawn, so that it doesn't flash.
 var appearance = (function() {
 	'use strict';

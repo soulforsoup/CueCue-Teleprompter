@@ -112,3 +112,14 @@ test("other sites can't control the prompter", async ({ context, baseURL }) => {
 	await expect(embedded().locator(".prompt")).toHaveText("Private");
 	expect(await page.evaluate(() => messages)).toEqual([]);
 });
+
+test("other sites can't embed the editor", async ({ page, baseURL }) => {
+	await page.goto(baseURL.replace("localhost", "127.0.0.1") + "blank.html");
+	await page.evaluate((src) => new Promise((resolve) => {
+		const frame = document.body.appendChild(document.createElement("iframe"));
+		frame.onload = () => resolve();
+		frame.src = src;
+	}), baseURL);
+	await expect(page.frameLocator("iframe").locator("#promptIt")).toBeHidden();
+	await expect(page.frameLocator("iframe").locator("html")).toHaveCSS("display", "none");
+});

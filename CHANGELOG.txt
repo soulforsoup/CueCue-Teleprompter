@@ -7,6 +7,7 @@ CueCue (changes to Imaginary Teleprompter made from 28.12.2026)
 > Searching scrolls to the word, and typing at the bottom keeps the text cursor in view.
 > Updates no longer mix old and new files for a few minutes.
 > Security: a content security policy, and the prompter only takes commands from its own editor.
+> The editor can't be embedded in other sites.
 > Removed files that nothing used: TODO, reference and an old banner.
 > Automated tests, in Chromium, Firefox and WebKit.
 > Renamed to CueCue, to tell it apart from the original.
