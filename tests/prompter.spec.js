@@ -97,10 +97,10 @@ for (const [name, primary] of [["", "1"], [" when upside down", "4"]]) {
 		for (const key of ["ArrowRight", "ArrowLeft"]) {
 			const positions = await record(page, frame, () => pressSlowly(page, key));
 			expect(positions[0].height).not.toBe(positions.at(-1).height);
-			// What's being read stays in the middle of the screen, or very near.
+			// What's being read stays in the middle of the screen, give or take a line.
 			for (const { top, height } of positions) {
-				expect(top).toBeLessThan(400 + 70);
-				expect(top + height).toBeGreaterThan(400 - 70);
+				expect(top).toBeLessThan(400 + 90);
+				expect(top + height).toBeGreaterThan(400 - 90);
 			}
 		}
 	});

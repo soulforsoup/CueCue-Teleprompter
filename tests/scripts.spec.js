@@ -132,6 +132,39 @@ test("cleans up scripts from older versions, without running their code", async 
 	expect(await page.evaluate(() => window.hacked)).toBeUndefined();
 });
 
+test("searching scrolls to the word, below the dialog", async ({ page }) => {
+	const lines = Array.from({ length: 60 }, (_, i) => `<p>This is line ${i}${i % 25 === 20 ? " banana" : ""}.</p>`);
+	await open(page, [{ name: "Long", data: lines.join("") }]);
+	await page.click("#prompt p");
+	await page.keyboard.press("ControlOrMeta+f");
+	await page.locator(".tox-dialog input").first().fill("banana");
+	const expectVisible = () => expect.poll(() => page.evaluate(() => {
+		const match = document.querySelector(".mce-match-marker-selected").getBoundingClientRect();
+		const box = document.querySelector("#promptcontainer").getBoundingClientRect();
+		const dialog = document.querySelector(".tox-dialog").getBoundingClientRect();
+		return match.top >= Math.max(box.top, dialog.bottom) && match.bottom <= box.bottom && scrollY === 0;
+	})).toBe(true);
+	await page.click(".tox-dialog button:has-text('Find')");
+	await expectVisible();
+	const first = await page.locator("#promptcontainer").evaluate((el) => el.scrollTop);
+	await page.click(".tox-dialog button[aria-label='Next']");
+	await expectVisible();
+	expect(await page.locator("#promptcontainer").evaluate((el) => el.scrollTop)).toBeGreaterThan(first + 500);
+});
+
+test("typing at the bottom keeps the text cursor in view", async ({ page }) => {
+	await open(page);
+	await createScript(page, "Speech");
+	for (let i = 0; i < 20; i++) {
+		await page.keyboard.type("Line " + i);
+		await page.keyboard.press("Enter");
+	}
+	await page.keyboard.type("Last");
+	const last = await page.locator("#prompt p").last().boundingBox();
+	expect(last.y + last.height).toBeLessThanOrEqual(800);
+	expect(await page.evaluate(() => scrollY)).toBe(0);
+});
+
 test("inserts an equation", async ({ page }) => {
 	await open(page);
 	await createScript(page, "Maths", "Look: ");

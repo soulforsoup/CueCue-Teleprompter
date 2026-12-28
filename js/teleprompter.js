@@ -95,6 +95,9 @@
         
         // Local Storage and Session data
         updateDatamanager();
+        // Opened by itself, without anything to prompt.
+        if (!settings || !session)
+            return;
 
         // Set initial relative values.
         setFocusHeight();
@@ -108,8 +111,8 @@
         // Locate and set editor
         if (window.opener)
             editor = window.opener;
-        else if (window.top)
-            editor = window.top;
+        else
+            editor = window.parent;
         resetSteps();
         // Animation settings
         play = true;
@@ -373,12 +376,9 @@
     // On close
     window.addEventListener("beforeunload", restoreRequest);
 
-    function setDomain() {  
-        // Get current domain from browser
-        domain = document.domain;
-        // If site not running on a server, set as catchall.
-        if ( domain.indexOf("http://")!=0 || domain.indexOf("https://")!=0 )
-            domain = "*";
+    function setDomain() {
+        // Pages opened straight from a disk don't have an origin.
+        domain = location.protocol === "file:" ? "*" : location.origin;
     }
 
     function getDomain() {
@@ -1094,8 +1094,8 @@
             }
         }, 0);
         */
-        // If the event comes from the same domain...
-        if (!event.domain||event.domain===getDomain()) {
+        // Only the editor controls the prompter, and not other sites that open or embed it.
+        if (event.source === editor && (domain === "*" || event.origin === domain)) {
             // Act according to the message.
             var message = event.data;
             // Limits how fast the speed changes while holding a key.

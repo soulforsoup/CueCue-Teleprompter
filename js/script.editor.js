@@ -21,6 +21,29 @@ var scriptEditor = (function() {
         });
     }
 
+    // Scrolls to the text cursor, or to a word that was searched.
+    function showInEditor(editor, el) {
+        var box = editor.getBody().parentElement,
+            view = box.getBoundingClientRect(),
+            rect = el.getBoundingClientRect(),
+            isMatch = el.classList.contains("mce-match-marker"),
+            dialog = isMatch && document.querySelector(".tox-dialog"),
+            // The search dialog covers part of the script.
+            top = dialog ? Math.max(view.top, dialog.getBoundingClientRect().bottom) : view.top,
+            margin = Math.min(rect.height / 2, 30);
+        // Unless it leaves no room, like on phones.
+        if (view.bottom - top < rect.height * 1.5)
+            top = view.top;
+        if (rect.top >= top + margin && rect.bottom <= view.bottom - margin)
+            return;
+        if (isMatch)
+            box.scrollTop += (rect.top + rect.bottom) / 2 - (top + view.bottom) / 2;
+        else if (rect.top < top + margin)
+            box.scrollTop += rect.top - top - margin;
+        else
+            box.scrollTop += rect.bottom - view.bottom + margin;
+    }
+
     // Scripts written with the previous editor (CKEditor 4) were stored with its
     // internal wrappers and attributes. Turn those back into plain HTML.
     function cleanLegacyHTML(html) {
@@ -372,6 +395,11 @@ var scriptEditor = (function() {
                     var bookmark = editor.selection.getBookmark();
                     splitBreaks(editor.getBody());
                     editor.selection.moveToBookmark(bookmark);
+                });
+                // It would scroll the page, but it's the box around the script that scrolls.
+                editor.on("ScrollIntoView", function(event) {
+                    event.preventDefault();
+                    showInEditor(editor, event.elm);
                 });
                 editor.on("focus", function() { options.onFocus(true); });
                 editor.on("blur", function() { options.onFocus(false); });

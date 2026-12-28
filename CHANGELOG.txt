@@ -4,6 +4,9 @@ CueCue (changes to Imaginary Teleprompter made from 28.12.2026)
 > The progress bar can be clicked and dragged.
 > Changing the text size while prompting keeps the place, and changing the speed is smooth.
 > Esc goes back to the editor from fullscreen.
+> Searching scrolls to the word, and typing at the bottom keeps the text cursor in view.
+> Updates no longer mix old and new files for a few minutes.
+> Security: a content security policy, and the prompter only takes commands from its own editor.
 > Removed files that nothing used: TODO, reference and an old banner.
 > Automated tests, in Chromium, Firefox and WebKit.
 > Renamed to CueCue, to tell it apart from the original.

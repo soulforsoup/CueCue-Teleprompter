@@ -74,7 +74,7 @@ self.addEventListener("install", function(event) {
 	event.waitUntil(caches.open(CACHE).then(function(cache) {
 		// One missing file shouldn't leave the rest out.
 		return Promise.allSettled(FILES.map(function(file) {
-			return cache.add(file);
+			return cache.add(new Request(file, { cache: "reload" }));
 		}));
 	}).then(function() {
 		return self.skipWaiting();
@@ -85,12 +85,14 @@ self.addEventListener("activate", function(event) {
 	event.waitUntil(self.clients.claim());
 });
 
-// The network goes first, so that nobody gets stuck with an old version.
+// The network goes first, so that nobody gets stuck with an old version. "no-cache" asks the
+// server whether each file changed: GitHub Pages lets browsers reuse them for 10 minutes, and
+// right after an update that would mix old files with new ones.
 self.addEventListener("fetch", function(event) {
 	var request = event.request;
 	if (request.method !== "GET" || new URL(request.url).origin !== location.origin)
 		return;
-	event.respondWith(fetch(request).then(function(response) {
+	event.respondWith(fetch(request, { cache: "no-cache" }).then(function(response) {
 		if (response.status === 200) {
 			var copy = response.clone();
 			event.waitUntil(caches.open(CACHE).then(function(cache) {
