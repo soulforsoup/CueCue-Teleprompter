@@ -85,7 +85,9 @@ test("nothing is blocked in normal use", async ({ page }) => {
 	expect(blocked).toEqual([]);
 });
 
-test("other sites can't control the prompter", async ({ page, baseURL }) => {
+test("other sites can't control the prompter", async ({ context, baseURL }) => {
+	// A page that may have errors: WebKit reports the messages that it blocks as such.
+	const page = await context.newPage();
 	// The same server under another name is another site for browsers.
 	await page.goto(baseURL.replace("localhost", "127.0.0.1") + "blank.html");
 	const embed = (url) => page.evaluate((src) => new Promise((resolve) => {

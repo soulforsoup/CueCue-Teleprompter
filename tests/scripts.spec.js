@@ -136,7 +136,8 @@ test("searching scrolls to the word, below the dialog", async ({ page }) => {
 	const lines = Array.from({ length: 60 }, (_, i) => `<p>This is line ${i}${i % 25 === 20 ? " banana" : ""}.</p>`);
 	await open(page, [{ name: "Long", data: lines.join("") }]);
 	await page.click("#prompt p");
-	await page.keyboard.press("ControlOrMeta+f");
+	// Not with the keyboard: WebKit says it's a Mac on every system, which changes the key.
+	await page.evaluate(() => tinymce.activeEditor.execCommand("SearchReplace"));
 	await page.locator(".tox-dialog input").first().fill("banana");
 	const expectVisible = () => expect.poll(() => page.evaluate(() => {
 		const match = document.querySelector(".mce-match-marker-selected").getBoundingClientRect();
