@@ -55,6 +55,11 @@ test("everything fits and is large enough to tap", async ({ page }) => {
 	await expect(page.locator("#scriptPanel")).toHaveCSS("transform", "none");
 	await expectToFit(page);
 	await page.click("#closeScripts");
+	await expect(page.locator("#scriptPanel")).toBeHidden();
+	await page.click("#showHistory");
+	await expect(page.locator("#historyDialog")).toBeVisible();
+	await expectToFit(page);
+	await page.click("#historyDialog [data-close]");
 	await prompt(page);
 	await expectToFit(page);
 });

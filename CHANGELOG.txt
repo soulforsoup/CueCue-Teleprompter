@@ -1,6 +1,7 @@
 CHANGELOG
 
 CueCue (changes to Imaginary Teleprompter made from 28.12.2026)
+> Version history: earlier versions of each script can be read, restored or copied.
 > New visitors start with a draft they can edit, instead of the read-only guide. The guide is in the "Scripts" list.
 > Phones and tablets: larger buttons and sliders, settings in a sheet below the script, a layout for phones on their side, and room for the on-screen keyboard.
 > Prompting starts from the line at the top of the editor, or with the first line in the middle of the screen instead of a blank one.

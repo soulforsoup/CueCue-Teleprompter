@@ -58,6 +58,7 @@
 		<symbol id="icon-settings" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
 		<symbol id="icon-pencil" viewBox="0 0 24 24"><path d="M4 20l1-4L16 5l3 3L8 19z"/></symbol>
 		<symbol id="icon-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></symbol>
+		<symbol id="icon-history" viewBox="0 0 24 24"><path d="M4 4v5h5M4.5 9a8 8 0 1 1-.5 4M12 8v5l3.5 2"/></symbol>
 		<symbol id="icon-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
 		<symbol id="icon-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
 		<symbol id="icon-play" viewBox="0 0 24 24"><path d="M8 5l11 7-11 7z" fill="currentColor"/></symbol>
@@ -75,6 +76,7 @@
 			<span id="scriptStatus" class="status-guide" role="status"><span class="status-dot" aria-hidden="true"></span><span id="scriptStatusText"></span></span>
 		</div>
 		<span id="scriptWords" title="Reading time at 140 words per minute"></span>
+		<button type="button" id="showHistory" class="button" aria-label="Version history" title="Version history" disabled><svg class="icon" aria-hidden="true"><use href="#icon-history"/></svg></button>
 		<button type="button" id="saveScript" class="button" aria-label="Save" title="Scripts save as you type. Ctrl+S saves right away." disabled><svg class="icon" aria-hidden="true"><use href="#icon-save"/></svg><span class="label">Save</span></button>
 		<button type="button" id="downloadScript" class="button" aria-label="Download" title="Download a copy to your computer" disabled><svg class="icon" aria-hidden="true"><use href="#icon-download"/></svg><span class="label">Download</span></button>
 		<button type="button" id="toggleSettings" class="button" aria-label="Settings" aria-expanded="false" aria-controls="settings"><svg class="icon" aria-hidden="true"><use href="#icon-settings"/></svg><span class="label">Settings</span></button>
@@ -239,10 +241,26 @@
 	</dialog>
 	<dialog id="deleteDialog" aria-labelledby="deleteDialogTitle">
 		<h2 id="deleteDialogTitle">Delete script?</h2>
-		<p>&ldquo;<strong id="deleteDialogName"></strong>&rdquo; will be deleted from this browser. This can't be undone.</p>
+		<p>&ldquo;<strong id="deleteDialogName"></strong>&rdquo; and its version history will be deleted from this browser. This can't be undone.</p>
 		<div class="dialog-buttons">
 			<button type="button" class="button" data-close>Cancel</button>
 			<button type="button" class="button danger" id="deleteDialogConfirm">Delete</button>
+		</div>
+	</dialog>
+	<dialog id="historyDialog" aria-labelledby="historyDialogTitle">
+		<div class="panel-header">
+			<h2 id="historyDialogTitle">Version history</h2>
+			<button type="button" class="icon-button" title="Close" aria-label="Close version history" data-close><svg class="icon" aria-hidden="true"><use href="#icon-close"/></svg></button>
+		</div>
+		<p class="help">Earlier versions of &ldquo;<span id="historyName"></span>&rdquo;, kept in this browser only.</p>
+		<div id="historyColumns">
+			<ul id="historyList"></ul>
+			<iframe id="historyPreview" title="Contents of the version" sandbox></iframe>
+		</div>
+		<p id="historyEmpty" class="help">Earlier versions will show up here as you write.</p>
+		<div class="dialog-buttons">
+			<button type="button" class="button" id="historyCopy">Open a copy</button>
+			<button type="button" class="button primary" id="historyRestore">Restore</button>
 		</div>
 	</dialog>
 	<dialog id="reminderDialog" aria-labelledby="reminderDialogTitle">
@@ -337,6 +355,7 @@
 	<p><br></p>
 	<h3>Saving</h3>
 	<p>Scripts save as you type, and the bar at the top tells you when. They're kept in this browser only, so download a copy of the ones you want to keep. You'll be reminded if you close the page without doing it.</p>
+	<p>The clock at the top shows earlier versions of the open script, to restore one or open a copy of it. Versions are added every few minutes while you write, and whenever you press Ctrl+S.</p>
 	<p>To get scripts back, or move them to another computer, drop the files anywhere on this page, or use "Import files" in the "Scripts" list. It also takes text files and Word documents (.docx), without their images.</p>
 	</template>
 
@@ -345,6 +364,7 @@
 	<script src="katex/katex.min.js"></script>
 	<script src="js/teleprompter-themes.js"></script>
 	<script src="js/script.editor.js"></script>
+	<script src="js/version.store.js"></script>
 	<script src="js/script.manager.js"></script>
 	<script src="js/editor.js"></script>
 </body>

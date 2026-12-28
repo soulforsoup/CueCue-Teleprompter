@@ -20,7 +20,7 @@ A free teleprompter that runs in your browser. There's nothing to install and no
 
 ## Your scripts
 
-Scripts save as you type, in your browser's storage on your device. Nothing is uploaded. Clearing the browser's data deletes them, and Safari may do so if you don't use the site for 7 days, so download a copy of the ones you want to keep. CueCue shows which ones you haven't downloaded.
+Scripts save as you type, in your browser's storage on your device. Nothing is uploaded. Clearing the browser's data deletes them, and Safari may do so if you don't use the site for 7 days, so download a copy of the ones you want to keep. CueCue shows which ones you haven't downloaded. Earlier versions of each script are kept in the browser too, under the clock button.
 
 ## Keyboard shortcuts
 

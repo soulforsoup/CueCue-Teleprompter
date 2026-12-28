@@ -626,7 +626,9 @@
         abandoned = true;
         scriptManager.abandon();
         dataManager.clearAll();
-        location.reload();
+        versionStore.clear().catch(console.error).then(function() {
+            location.reload();
+        });
     }
 
     function onKeyDown(event) {

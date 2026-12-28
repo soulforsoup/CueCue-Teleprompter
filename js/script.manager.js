@@ -209,7 +209,9 @@ var scriptManager = (function() {
             setStatus("guide", "Built-in guide, read only. Create a new script to start writing.");
         else if (current.draft)
             setStatus("guide", "Ready to edit. It saves as you type.");
-        else {
+        // There's nothing to go back to before that.
+        $id("showHistory").disabled = !!(current.guide || current.draft);
+        if (!current.guide && !current.draft) {
             var time = current.modified ? " at " + formatTime(current.modified) : "";
             if (!current.data)
                 setStatus("saved", "Saved in this browser" + time);
@@ -263,6 +265,7 @@ var scriptManager = (function() {
             return true;
         var content = editor.getContent();
         if (content !== savedContent || evenUnchanged === true && current.draft) {
+            var previous = current;
             try {
                 current = scriptStore.saveData(current.id, current.name, content);
             } catch (err) {
@@ -271,18 +274,28 @@ var scriptManager = (function() {
                 return false;
             }
             savedContent = content;
+            remember(previous);
             renderList();
+            updateWordCount();
         }
         saveFailed = false;
         showSavedStatus();
         return true;
     }
 
+    // Adds what was just saved to the history of the open script.
+    function remember(previous, reason) {
+        return versionStore.record(current.id, { data: current.data, modified: current.modified || Date.now() },
+            previous, reason).catch(console.warn);
+    }
+
     function saveNow() {
         if (current.guide)
             openNameDialog("new");
-        else if (save(true))
+        else if (save(true)) {
+            remember(null, "saved");
             toast("\u201C" + current.name + "\u201D saved in this browser");
+        }
     }
 
     function onEditorChange() {
@@ -622,6 +635,7 @@ var scriptManager = (function() {
                 window.alert("The script could not be deleted.");
                 return;
             }
+            versionStore.remove(script.id).catch(console.warn);
             if (script.id === current.id)
                 show(neighbour);
             else
@@ -629,6 +643,106 @@ var scriptManager = (function() {
             toast("Deleted \u201C" + script.name + "\u201D");
         };
         dialog.showModal();
+    }
+
+    /* Version history */
+
+    function describeVersion(version, isCurrent) {
+        var words = new DOMParser().parseFromString(version.data.replace(/<\/(p|li|h\d|div|td)>|<br>/g, " $&"), "text/html")
+                .body.textContent.split(/\s+/).filter(Boolean).length;
+        return [isCurrent ? "Current version" : version.reason === "saved" ? "Saved by you" : version.reason === "restored" ? "Restored" : "",
+            words + (words === 1 ? " word" : " words")].filter(Boolean).join(" \u00B7 ");
+    }
+
+    // In a frame that can't run anything, since it's shown as it was stored.
+    function previewVersion(version) {
+        var colors = getComputedStyle($id("historyDialog"));
+        $id("historyPreview").srcdoc = "<!DOCTYPE html><meta charset=utf-8><style>body{margin:16px;font:16px/1.5 system-ui,sans-serif;" +
+            "overflow-wrap:break-word;color:" + colors.color + ";background:" + colors.backgroundColor + "}p{margin:0 0 .4em}img{max-width:100%}</style>" +
+            version.data;
+    }
+
+    function openHistory() {
+        var dialog = $id("historyDialog"),
+            list = $id("historyList"),
+            id = current.id;
+        if (!editor || current.guide || current.draft || dialog.open || !save())
+            return;
+        // Scripts from before there was a history start it here.
+        remember(null).then(function() {
+            return versionStore.list(id);
+        }).then(function(versions) {
+            if (id !== current.id || document.querySelector("dialog[open]"))
+                return;
+            var selected = null;
+
+            function select(version, button) {
+                selected = version;
+                list.querySelectorAll("[aria-current]").forEach(function(other) {
+                    other.removeAttribute("aria-current");
+                });
+                button.setAttribute("aria-current", "true");
+                $id("historyRestore").disabled = version.data === current.data;
+                previewVersion(version);
+            }
+
+            $id("historyName").textContent = current.name;
+            list.textContent = "";
+            versions.forEach(function(version, index) {
+                var item = document.createElement("li"),
+                    button = document.createElement("button"),
+                    time = document.createElement("span"),
+                    detail = document.createElement("span");
+                button.type = "button";
+                button.className = "script-open";
+                time.className = "script-name";
+                time.textContent = formatTime(version.time);
+                detail.className = "script-detail";
+                detail.textContent = describeVersion(version, index === 0 && version.data === current.data);
+                button.append(time, detail);
+                button.onclick = function() {
+                    select(version, button);
+                };
+                item.appendChild(button);
+                list.appendChild(item);
+                if (index === 0)
+                    select(version, button);
+            });
+            $id("historyEmpty").hidden = versions.length > 1;
+            $id("historyRestore").onclick = function() {
+                restoreVersion(selected);
+            };
+            $id("historyCopy").onclick = function() {
+                var name = (current.name.slice(0, MAX_NAME_LENGTH - 30) + " (" + formatTime(selected.time) + ")"),
+                    copy = createScript(name, selected.data);
+                if (!copy)
+                    return;
+                dialog.close();
+                open(copy.id);
+            };
+            dialog.showModal();
+            list.scrollTop = 0;
+        }).catch(function(err) {
+            console.warn(err);
+            window.alert("This browser doesn't let the site keep a version history. Private windows often don't. Your scripts are still saved as usual.");
+        });
+    }
+
+    function restoreVersion(version) {
+        var previous;
+        // Another tab may have changed it meanwhile.
+        previous = scriptStore.get(current.id) || current;
+        try {
+            current = scriptStore.saveData(current.id, current.name, version.data);
+        } catch (err) {
+            window.alert("The version could not be restored: " + describeError(err));
+            return;
+        }
+        remember(previous, "restored");
+        $id("historyDialog").close();
+        show(current);
+        $id("promptcontainer").scrollTop = 0;
+        toast("Restored the version of " + formatTime(version.time));
     }
 
     // Closing the tab keeps the scripts, but they'd go with the browser's data. Browsers
@@ -778,6 +892,7 @@ var scriptManager = (function() {
         };
         initDrop();
         $id("saveScript").onclick = saveNow;
+        $id("showHistory").onclick = openHistory;
         $id("downloadScript").onclick = function() {
             download(current.id);
         };

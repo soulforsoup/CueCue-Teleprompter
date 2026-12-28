@@ -923,6 +923,50 @@ dialog input[type="text"] {
 	margin-top: 20px;
 }
 
+#historyDialog {
+	width: 860px;
+}
+
+#historyColumns {
+	display: grid;
+	grid-template-columns: 240px 1fr;
+	gap: 14px;
+	height: min(52vh, 460px);
+	margin-top: 12px;
+}
+
+#historyList {
+	overflow-y: auto;
+	list-style: none;
+}
+
+#historyList .script-open {
+	width: 100%;
+}
+
+#historyList .script-open:hover {
+	background: var(--hover);
+}
+
+#historyList .script-open[aria-current] {
+	background: var(--accent-soft);
+}
+
+#historyList .script-open:focus-visible {
+	outline-offset: -2px;
+}
+
+#historyPreview {
+	width: 100%;
+	height: 100%;
+	border: 1px solid var(--line);
+	border-radius: var(--radius);
+}
+
+#historyEmpty {
+	margin: 10px 0 0;
+}
+
 #reminderList {
 	max-height: 30vh;
 	padding-left: 22px;
@@ -1131,9 +1175,20 @@ dialog input[type="text"] {
 		padding: 0 14px 0 10px;
 	}
 
+	#showHistory {
+		order: 2;
+	}
+
+	#historyColumns {
+		grid-template-columns: 1fr;
+		grid-template-rows: 2fr 3fr;
+		height: 50vh;
+		height: 50dvh;
+	}
+
 	#scriptInfo {
 		order: 1;
-		flex-basis: 100%;
+		flex-basis: calc(100% - 60px);
 		margin: 0;
 		padding: 2px 6px;
 		border: 0;
@@ -1216,6 +1271,16 @@ dialog input[type="text"] {
 		flex-wrap: nowrap;
 	}
 
+	#showHistory {
+		order: 0;
+	}
+
+	#historyColumns {
+		grid-template-columns: 200px 1fr;
+		grid-template-rows: 1fr;
+		height: 40vh;
+	}
+
 	#scriptInfo {
 		order: 0;
 		flex-basis: 0;
@@ -1263,7 +1328,7 @@ dialog input[type="text"] {
 
 /* With the keyboard open there's little left for the script. */
 @media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
-	.keyboard #scriptInfo {
+	.keyboard :is(#scriptInfo, #showHistory) {
 		display: none;
 	}
 }
