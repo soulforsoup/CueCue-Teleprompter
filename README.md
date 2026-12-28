@@ -2,7 +2,7 @@
 
 A free teleprompter that runs in your browser. There's nothing to install and no account, and your scripts never leave your device.
 
-**[Open CueCue](https://soulforsoup.github.io/Modified-Teleprompter/)**
+**[Open CueCue](https://cuecue.224888.xyz/)**
 
 [![Tests](https://github.com/soulforsoup/Modified-Teleprompter/actions/workflows/tests.yml/badge.svg)](https://github.com/soulforsoup/Modified-Teleprompter/actions/workflows/tests.yml)
 
