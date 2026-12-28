@@ -1,0 +1,143 @@
+// Creating, saving, importing and downloading scripts.
+const path = require("path");
+const fs = require("fs");
+const { test, expect, open, ready, createScript, content, storedScripts } = require("./helpers");
+
+const status = (page) => page.locator("#scriptStatusText");
+const openList = async (page) => {
+	await page.click("#toggleScripts");
+	await expect(page.locator("#scriptPanel")).toHaveClass("open");
+};
+
+test("starts with the read-only guide", async ({ page }) => {
+	await open(page);
+	await expect(page).toHaveTitle("CueCue");
+	await expect(page.locator("#scriptTitle")).toHaveText("Instructions");
+	await expect(status(page)).toContainText("read only");
+	const before = await content(page);
+	await page.click("#prompt h3");
+	await page.keyboard.type("typing");
+	expect(await content(page)).toBe(before);
+});
+
+test("saves while typing, and reopens the last script", async ({ page }) => {
+	await open(page);
+	await createScript(page, "Speech", "Hello there");
+	await expect(status(page)).toHaveText(/^Saved in this browser only/);
+	expect((await storedScripts(page))[0].data).toContain("Hello there");
+	page.on("dialog", (dialog) => dialog.accept());
+	await page.reload();
+	await ready(page);
+	await expect(page.locator("#scriptTitle")).toHaveText("Speech");
+	expect(await content(page)).toContain("Hello there");
+});
+
+test("keeps scripts apart when switching and undoing", async ({ page }) => {
+	await open(page);
+	await createScript(page, "First", "Text of the first");
+	await createScript(page, "Second", "Text of the second");
+	await page.click("#toolbar [aria-label='Undo']");
+	expect(await content(page)).not.toContain("first");
+	expect((await storedScripts(page))[0].data).toContain("Text of the first");
+});
+
+test("says so when the storage is full", async ({ page }) => {
+	await open(page, [{ name: "One", data: "<p>One</p>" }]);
+	await page.evaluate(() => {
+		const setItem = Storage.prototype.setItem;
+		Storage.prototype.setItem = function(key, value) {
+			if (key === "IFTeleprompterSideBar")
+				throw new DOMException("full", "QuotaExceededError");
+			return setItem.call(this, key, value);
+		};
+	});
+	await page.click("#prompt p");
+	await page.keyboard.type("more");
+	await expect(status(page)).toHaveText(/^Not saved/);
+});
+
+test("renames and deletes", async ({ page }) => {
+	await open(page, [{ name: "One", data: "<p>One</p>" }, { name: "Two", data: "<p>Two</p>" }]);
+	await openList(page);
+	await page.click("[aria-label='Rename Two']");
+	await page.fill("#scriptName", "Three <b>");
+	await page.keyboard.press("Enter");
+	await expect(page.locator("#scriptTitle")).toHaveText("Three <b>");
+	await page.click("[aria-label='Delete Three <b>']");
+	await page.click("#deleteDialogConfirm");
+	await expect(page.locator("#scriptTitle")).toHaveText("One");
+	expect(await storedScripts(page)).toHaveLength(1);
+});
+
+test("tracks which scripts were downloaded", async ({ page }) => {
+	await open(page, [{ name: "What? A/B", data: "<p>Text</p>" }]);
+	await expect(status(page)).toContainText("Not downloaded yet");
+	const [download] = await Promise.all([page.waitForEvent("download"), page.click("#downloadScript")]);
+	expect(download.suggestedFilename()).toBe("What_ A_B.html");
+	expect(fs.readFileSync(await download.path(), "utf8")).toContain("<p>Text</p>");
+	await expect(status(page)).toContainText("and downloaded");
+});
+
+test("asks before closing with changes that weren't downloaded", async ({ page }) => {
+	await open(page);
+	await createScript(page, "Speech", "Hello");
+	const asked = page.waitForEvent("dialog");
+	await page.close({ runBeforeUnload: true });
+	const dialog = await asked;
+	expect(dialog.type()).toBe("beforeunload");
+	await dialog.dismiss();
+	await expect(page.locator("#reminderDialog")).toBeVisible();
+	await expect(page.locator("#reminderList")).toHaveText("Speech");
+});
+
+test("imports Word documents as plain prompter text", async ({ page }) => {
+	await open(page);
+	await page.setInputFiles("#importInput", path.join(__dirname, "fixtures/speech.docx"));
+	await expect(page.locator("#scriptTitle")).toHaveText("speech");
+	const html = await content(page);
+	expect(html).toContain("<p><strong>Opening — 开场</strong></p>");
+	expect(html).toContain("<em>ital</em>");
+	expect(html).toMatch(/<ul>\s*<li>point A/);
+	expect(html).toContain("cellX");
+	expect(html).toMatch(/<p>soft one<\/p>\s*<p>soft two<\/p>/);
+	expect(html).not.toMatch(/<img|<h1|marker/);
+});
+
+test("imports text, and refuses other files", async ({ page }) => {
+	await open(page);
+	const messages = [];
+	page.on("dialog", (dialog) => {
+		messages.push(dialog.message());
+		dialog.accept();
+	});
+	await page.setInputFiles("#importInput", [
+		{ name: "my.notes.txt", mimeType: "text/plain", buffer: Buffer.from("a < b & c\n\nsecond") },
+		{ name: "broken.docx", mimeType: "", buffer: Buffer.from("not a document") },
+		{ name: "old.doc", mimeType: "application/msword", buffer: Buffer.from("old") }
+	]);
+	await expect(page.locator("#scriptTitle")).toHaveText("my.notes");
+	await expect(page.locator("#prompt p").first()).toHaveText("a < b & c");
+	await expect.poll(() => messages.join()).toContain("broken.docx, old.doc");
+});
+
+test("cleans up scripts from older versions, without running their code", async ({ page }) => {
+	await open(page, [{
+		name: "Old",
+		data: '<p>Jump <a data-cke-saved-name="7" name="7" id="7" class="cke_anchor">here</a></p>' +
+			'<script>window.hacked = 1</script><img src="missing" onerror="window.hacked = 2">'
+	}]);
+	const html = await content(page);
+	expect(html).toContain('id="7"');
+	expect(html).not.toMatch(/cke|script|onerror/);
+	expect(await page.evaluate(() => window.hacked)).toBeUndefined();
+});
+
+test("inserts an equation", async ({ page }) => {
+	await open(page);
+	await createScript(page, "Maths", "Look: ");
+	await page.click("#toolbar [aria-label='Equation']");
+	await page.fill(".tox-dialog textarea", "\\frac{a}{b}");
+	await page.click(".tox-dialog button:has-text('Insert')");
+	await expect(page.locator("#prompt math mfrac")).toHaveCount(1);
+	expect(await content(page)).toContain("<mfrac>");
+});

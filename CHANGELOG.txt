@@ -1,6 +1,7 @@
 CHANGELOG
 
 CueCue (changes to Imaginary Teleprompter made from 28.12.2026)
+> Automated tests, in Chromium, Firefox and WebKit.
 > Renamed to CueCue, to tell it apart from the original.
 > New interface, with a light and a dark version. New icon.
 > The prompter shows the progress and the time left. Click or tap to pause, and hide the controls when they aren't used.

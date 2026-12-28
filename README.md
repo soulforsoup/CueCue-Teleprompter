@@ -1,35 +1,93 @@
 # CueCue
-A teleprompter that runs in your browser, with nothing to install: [soulforsoup.github.io/Modified-Teleprompter](https://soulforsoup.github.io/Modified-Teleprompter/)
 
-This is a modified version of [Imaginary Teleprompter](https://github.com/ImaginarySense/Imaginary-Teleprompter) by Imaginary Sense Inc., modified since 28 December 2026. See the [changelog](CHANGELOG.txt) for what's different. It isn't made or endorsed by Imaginary Sense.
+A free teleprompter that runs in your browser. There's nothing to install and no account, and your scripts never leave your device.
 
-Hosting
--------------
-It's a static website without a build step, so any web server or GitHub Pages can host this folder as it is. To try it on your computer, run `python3 -m http.server` in this folder and open http://localhost:8000.
+**[Open CueCue](https://soulforsoup.github.io/Modified-Teleprompter/)**
 
-Libraries
--------------
+[![Tests](https://github.com/soulforsoup/Modified-Teleprompter/actions/workflows/tests.yml/badge.svg)](https://github.com/soulforsoup/Modified-Teleprompter/actions/workflows/tests.yml)
+
+![The CueCue editor, with a script on the left and the settings on the right](img/screenshot.png)
+
+## Features
+
+- **Write or import.** A full text editor that also imports Word documents (`.docx`), text and HTML files.
+- **Readable at a distance.** Set the text size and width, the colours, and the spacing between lines and after line breaks separately.
+- **Control it while you read.** Change the speed, pause, or drag the script, with the keyboard, mouse or touch. See the progress and the time left.
+- **Works with teleprompter glass.** Mirror or flip the script, and prompt on a second screen while you edit on the first.
+- **Markers.** Jump to any part of the script with a key.
+- **Works offline.** After the first visit it doesn't need the internet, and it can be installed as an app.
+- **Light and dark.** Follows your device, or your choice.
+
+## Your scripts
+
+Scripts save as you type, in your browser's storage on your device. Nothing is uploaded. Clearing the browser's data deletes them, and Safari may do so if you don't use the site for 7 days, so download a copy of the ones you want to keep. CueCue shows which ones you haven't downloaded.
+
+## Keyboard shortcuts
+
+These work while prompting.
+
+| Key | Action |
+|---|---|
+| Space | Pause or resume |
+| Up and Down, or W and S | Change the speed |
+| Left and Right, or A and D | Change the text size |
+| Page Up and Page Down | Move half a screen |
+| Home and End | Previous and next marker |
+| Backspace | Restart the timer |
+| F11 | Fullscreen |
+| Esc | Back to the editor |
+
+F8 starts and stops prompting, and Ctrl+S or Cmd+S saves.
+
+## Hosting it yourself
+
+It's a static website without a build step, so any web server can host this folder as it is. To try it on your computer:
+
+```bash
+python3 -m http.server
+```
+
+Then open http://localhost:8000.
+
+`sw.js` keeps a copy of the site in the browser for offline use. It always tries the network first, so there's no version to increase. Files that are needed offline should be added to its list.
+
+## Tests
+
+They run in Chromium, Firefox and WebKit (the engine of Safari) on every push. To run them on your computer, with [Node.js](https://nodejs.org/) and Python 3:
+
+```bash
+npm install
+```
+
+```bash
+npx playwright install
+```
+
+```bash
+npm test
+```
+
+## Libraries
+
 These are included in this repository, minified and unmodified. Their full source code is at the links.
 
-* [TinyMCE](https://www.tiny.cloud/) 8.12.0, the text editor (GPL 2 or later), in `tinymce/`. [Source code](https://github.com/tinymce/tinymce/tree/8.12.0)
-* [KaTeX](https://katex.org/) 0.19.4, for equations (MIT), in `katex/`. [Source code](https://github.com/KaTeX/KaTeX/tree/v0.19.4)
-* [Mammoth](https://github.com/mwilliamson/mammoth.js) 1.13.1, to import Word documents (BSD 2-Clause), in `mammoth/`. [Source code](https://github.com/mwilliamson/mammoth.js/tree/1.13.1)
+| Library | Used for | License | Source code |
+|---|---|---|---|
+| [TinyMCE](https://www.tiny.cloud/) 8.12.0 | Text editor | GPL 2 or later | [tinymce/tinymce](https://github.com/tinymce/tinymce/tree/8.12.0) |
+| [KaTeX](https://katex.org/) 0.19.4 | Equations | MIT | [KaTeX/KaTeX](https://github.com/KaTeX/KaTeX/tree/v0.19.4) |
+| [Mammoth](https://github.com/mwilliamson/mammoth.js) 1.13.1 | Word documents | BSD 2-Clause | [mwilliamson/mammoth.js](https://github.com/mwilliamson/mammoth.js/tree/1.13.1) |
 
-Offline use
--------------
-`sw.js` keeps a copy of the site in the browser. It always tries the network first, so changes show up without having to increase a version. New files that are needed offline should be added to its list.
+## Credits and license
 
-## Authors:
-*  Javier Cordero <javier@imaginary.tech>
-*  Victor Ortiz <va2ron1@imaginary.tech>
+CueCue is a modified version of [Imaginary Teleprompter](https://github.com/ImaginarySense/Imaginary-Teleprompter) 2.4.0, modified since 28 December 2026. The [changelog](CHANGELOG.txt) lists what's different. It isn't made or endorsed by Imaginary Sense.
 
-## Contributors:
-*   Keyvan Pérez <keyvan.perez2@gmail.com>
-*  Rafael Sierra <rafael.sierra2@upr.edu> 
+Copyright (C) 2015 Imaginary Sense Inc. and contributors.
 
-## Copyright: 
-Imaginary Sense Inc. & Contributors
+- Authors of the original:
+  - Javier Cordero <javier@imaginary.tech>
+  - Victor Ortiz <va2ron1@imaginary.tech>
+- Contributors:
+  - Keyvan Pérez <keyvan.perez2@gmail.com>
+  - Rafael Sierra <rafael.sierra2@upr.edu>
 
-## License: 
-This software, including the modifications, is under the [GPL, version 3](LICENSE) or later, without any warranty. The images are under [CC BY 4.0](img/LICENSE).
-  
+This software, including the modifications, is under the [GNU General Public License, version 3](LICENSE) or later, without any warranty. The images are under [CC BY 4.0](img/LICENSE).

@@ -1,7 +1,7 @@
 {
 	"name": "CueCue",
 	"short_name": "CueCue",
-	"description": "A teleprompter that runs in your browser.",
+	"description": "A free teleprompter that runs in your browser. Import Word documents, mirror the text, prompt on a second screen, and work offline.",
 	"id": "./",
 	"start_url": "./",
 	"scope": "./",

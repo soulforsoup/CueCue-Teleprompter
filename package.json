@@ -1,0 +1,12 @@
+{
+  "name": "cuecue",
+  "private": true,
+  "description": "Only needed to run the tests. The website itself has no dependencies to install.",
+  "license": "GPL-3.0-or-later",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  }
+}
