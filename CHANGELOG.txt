@@ -1,6 +1,7 @@
 CHANGELOG
 
 CueCue (changes to Imaginary Teleprompter made from 28.12.2026)
+> Phones and tablets: larger buttons and sliders, settings in a sheet below the script, a layout for phones on their side, and room for the on-screen keyboard.
 > Prompting starts from the line at the top of the editor, or with the first line in the middle of the screen instead of a blank one.
 > Keys, clicks and drags work right away when prompting starts, even while it loads or goes fullscreen.
 > Space pauses and resumes without delay, and holding it down counts once.

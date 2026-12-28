@@ -21,6 +21,8 @@
 
 body {
 	overflow: hidden;
+	-webkit-text-size-adjust: 100%; /* Phones on their side would make it larger. */
+	text-size-adjust: 100%;
 	background: #151613;
 }
 

@@ -25,7 +25,7 @@
 	<!-- Only runs the code of this site, whatever a script (the text) contains. -->
 	<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src * data: blob:; media-src * data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; frame-src 'self' https:; object-src 'none'; base-uri 'none'; form-action 'none'">
 	<meta name="referrer" content="strict-origin-when-cross-origin">
-	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
 	<meta name="description" content="A free teleprompter that runs in your browser. Import Word documents, mirror the text, prompt on a second screen, and work offline.">
 	<meta property="og:title" content="CueCue: free teleprompter in your browser">
 	<meta property="og:type" content="website">
@@ -219,7 +219,7 @@
 		<button type="button" id="smallerText" class="control" title="Smaller text (Left)" aria-label="Smaller text"><small>A</small></button>
 		<button type="button" id="largerText" class="control" title="Larger text (Right)" aria-label="Larger text"><big>A</big></button>
 		<button type="button" id="updateIt" class="control wide" title="Send your latest changes to the prompter">Update</button>
-		<button type="button" id="closeIt" class="control wide" title="Stop prompting (Esc)"><svg class="icon" aria-hidden="true"><use href="#icon-stop"/></svg>Stop</button>
+		<button type="button" id="closeIt" class="control wide" title="Stop prompting (Esc)" aria-label="Stop"><svg class="icon" aria-hidden="true"><use href="#icon-stop"/></svg><span class="label">Stop</span></button>
 	</div>
 
 	<div id="scriptToast" role="status"></div>

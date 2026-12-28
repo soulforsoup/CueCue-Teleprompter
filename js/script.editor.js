@@ -365,7 +365,7 @@ var scriptEditor = (function() {
             contextmenu: false, // Keep the browser's own menu, with its spelling suggestions.
             browser_spellcheck: true,
             // On phones, one row that scrolls sideways leaves room for the script.
-            toolbar_mode: window.innerWidth <= 760 ? "scrolling" : "floating",
+            toolbar_mode: appearance.isPhone() ? "scrolling" : "floating",
             plugins: "charmap code directionality image lists media searchreplace table wordcount",
             // By how often they're needed: those that don't fit go behind a "..." button.
             toolbar: "undo redo | bold italic underline | fontsize forecolor backcolor scriptspacing | marker equation image | " +
@@ -473,6 +473,9 @@ var scriptEditor = (function() {
                     editor.undoManager.clear();
                     editor.undoManager.add();
                     editor.mode.set(readOnly ? "readonly" : "design");
+                },
+                showCursor: function() {
+                    editor.selection.scrollIntoView();
                 },
                 getStart: function() {
                     return getStart(editor.getBody());

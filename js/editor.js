@@ -148,6 +148,9 @@
         select("secondary", data.secondary);
         select("focus", data.focusMode);
         $id("timer").checked = !!data.timer;
+        // Sizes are relative to the width, which on a phone held upright is little.
+        if (!settings && appearance.isPhone() && window.innerWidth < window.innerHeight)
+            $id("fontSize").value = 170;
         SLIDERS.forEach(function(id) {
             if (typeof data[id] === "number" && isFinite(data[id]))
                 $id(id).value = data[id];
@@ -172,7 +175,8 @@
         window.addEventListener("pagehide", rememberSettings);
 
         var open = dataManager.getItem(PANEL_KEY);
-        toggleSettings(window.innerWidth > 760 && open !== "closed");
+        // Tablets held upright don't have room for it, unless it's asked for.
+        toggleSettings(!appearance.isPhone() && (open ? open === "open" : window.innerWidth >= 1000 || !appearance.isTouch()));
         $id("toggleSettings").onclick = function() {
             var opening = !$id("settings").classList.contains("open");
             toggleSettings(opening);
@@ -186,7 +190,7 @@
         };
         $id("openGuide").onclick = function() {
             scriptManager.openGuide();
-            if (window.innerWidth <= 760)
+            if (appearance.isPhone())
                 toggleSettings(false);
         };
         $id("openAbout").onclick = function() {
@@ -197,6 +201,8 @@
     function toggleSettings(open) {
         $id("settings").classList.toggle("open", open);
         $id("toggleSettings").setAttribute("aria-expanded", String(open));
+        // The toolbar only fits its buttons again when the window changes.
+        window.dispatchEvent(new Event("resize"));
     }
 
     // From the toolbar's spacing button.
@@ -338,6 +344,7 @@
         inFrame = here;
         waiting = [];
         scriptManager.closeList();
+        $id("scriptToast").classList.remove("visible");
         $id("prompterControls").hidden = false;
         $id("prompterControls").classList.toggle("external", !here);
         seeking = false;
@@ -573,6 +580,29 @@
             enterFullscreen();
     }
 
+    // The keyboard of an iPhone or iPad covers the page instead of making it smaller.
+    function initTouchKeyboard() {
+        var viewport = window.visualViewport;
+        if (!viewport || !appearance.isTouch())
+            return;
+        var tallest = {};
+        viewport.addEventListener("resize", function() {
+            // Zoomed in with two fingers.
+            if (viewport.scale > 1.01)
+                return;
+            var width = Math.round(viewport.width),
+                covered = window.innerHeight - viewport.height > 120;
+            tallest[width] = Math.max(tallest[width] || 0, viewport.height);
+            document.body.style.height = covered ? viewport.height + "px" : "";
+            document.body.classList.toggle("keyboard", covered || editorFocused && tallest[width] - viewport.height > 120);
+            if (covered)
+                window.scrollTo(0, 0);
+            if (editorFocused)
+                scriptManager.showCursor();
+        });
+        tallest[Math.round(viewport.width)] = viewport.height;
+    }
+
     /* Keyboard */
 
     function onFunctionKey(event) {
@@ -630,6 +660,7 @@
     function init() {
         initSettings();
         initPrompting();
+        initTouchKeyboard();
         $id("newStyle").onclick = function() {
             openStyleDialog(null);
         };

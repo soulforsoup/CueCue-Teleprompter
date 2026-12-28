@@ -13,3 +13,64 @@ test("fits on a phone, and a tap pauses", async ({ page }) => {
 	expect(box.x).toBeGreaterThanOrEqual(0);
 	expect(box.x + box.width).toBeLessThanOrEqual(page.viewportSize().width);
 });
+
+// In every state of the page: nothing sticks out, and everything can be tapped.
+async function expectToFit(page) {
+	const problems = await page.evaluate(() => {
+		const found = [];
+		const root = document.documentElement;
+		if (root.scrollWidth > innerWidth || root.scrollHeight > innerHeight)
+			found.push(`the page is ${root.scrollWidth}x${root.scrollHeight}`);
+		const isPrompting = !!document.querySelector("#framecontainer.open");
+		for (const el of document.querySelectorAll(isPrompting ? "#prompterControls :is(button, [role=slider])" : "button, select, input")) {
+			if (el.closest("#prompt, #toolbar") || !el.checkVisibility({ visibilityProperty: true, opacityProperty: false }))
+				continue;
+			const { width, height, left, right } = (el.closest("label") || el).getBoundingClientRect();
+			if (width && (width < 40 || height < 40 || left < 0 || right > innerWidth))
+				found.push(`${el.id || el.textContent || el.name}: ${width}x${height} at ${left}`);
+		}
+		return found;
+	});
+	expect(problems).toEqual([]);
+}
+
+test("everything fits and is large enough to tap", async ({ page }) => {
+	await open(page, [{ name: "Long", data: longScript }]);
+	const settings = page.locator("#settings");
+	if (await settings.isVisible())
+		await page.click("#closeSettings");
+	await expectToFit(page);
+	await page.click("#toggleSettings");
+	await expect(settings).toBeVisible();
+	await expectToFit(page);
+	// The script stays in view, to see what the settings change.
+	const seen = await page.evaluate(() => {
+		const script = document.getElementById("promptcontainer").getBoundingClientRect();
+		const panel = document.getElementById("settings").getBoundingClientRect();
+		return Math.max((panel.top - script.top) / innerHeight, (panel.left - script.left) / innerWidth);
+	});
+	expect(seen).toBeGreaterThan(0.2);
+	await page.click("#closeSettings");
+	await page.click("#toggleScripts");
+	await expect(page.locator("#scriptPanel")).toHaveCSS("transform", "none");
+	await expectToFit(page);
+	await page.click("#closeScripts");
+	await prompt(page);
+	await expectToFit(page);
+});
+
+test("makes room for a keyboard that covers the page", async ({ page }) => {
+	await open(page, [{ name: "Long", data: longScript }]);
+	await page.evaluate(() => {
+		Object.defineProperty(visualViewport, "height", { configurable: true, get: () => innerHeight * 0.5 });
+		visualViewport.dispatchEvent(new Event("resize"));
+	});
+	const { bottom, half } = await page.evaluate(() => ({
+		bottom: document.getElementById("promptcontainer").getBoundingClientRect().bottom, half: innerHeight / 2 }));
+	expect(bottom).toBeLessThanOrEqual(half + 1);
+	await page.evaluate(() => {
+		delete visualViewport.height;
+		visualViewport.dispatchEvent(new Event("resize"));
+	});
+	expect(await page.evaluate(() => document.body.style.height)).toBe("");
+});

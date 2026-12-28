@@ -835,6 +835,10 @@ var scriptManager = (function() {
         getContent: function() {
             return editor ? editor.getContent() : "";
         },
+        showCursor: function() {
+            if (editor)
+                editor.showCursor();
+        },
         getStart: function() {
             return editor ? editor.getStart() : 0;
         },

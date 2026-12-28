@@ -30,7 +30,10 @@ var appearance = (function() {
 	'use strict';
 
 	var KEY = "IFTeleprompterAppearance",
-		system = window.matchMedia("(prefers-color-scheme: dark)");
+		system = window.matchMedia("(prefers-color-scheme: dark)"),
+		touch = window.matchMedia("(pointer: coarse)"),
+		// The same condition as in css/app.css.
+		phone = window.matchMedia("(max-width: 760px), (max-height: 500px) and (pointer: coarse)");
 
 	function get() {
 		var choice = localStorage.getItem(KEY);
@@ -57,6 +60,12 @@ var appearance = (function() {
 	return {
 		get: get,
 		isDark: isDark,
+		isTouch: function() {
+			return touch.matches;
+		},
+		isPhone: function() {
+			return phone.matches;
+		},
 		apply: apply,
 		set: function(choice) {
 			try {

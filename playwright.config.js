@@ -24,6 +24,8 @@ module.exports = defineConfig({
 		{ name: "firefox", use: { browserName: "firefox" } },
 		// The engine of Safari.
 		{ name: "webkit", use: { browserName: "webkit" } },
-		{ name: "phone", use: { ...devices["iPhone 15"] }, testMatch: "phone.spec.js" }
-	].map((project) => project.name === "phone" ? project : { ...project, testIgnore: "phone.spec.js" })
+		{ name: "phone", use: { ...devices["iPhone 15"] }, testMatch: "phone.spec.js" },
+		{ name: "phone-landscape", use: { ...devices["iPhone 15 landscape"] }, testMatch: "phone.spec.js" },
+		{ name: "tablet", use: { ...devices["iPad (gen 11)"] }, testMatch: "phone.spec.js" }
+	].map((project) => project.testMatch ? project : { ...project, testIgnore: "phone.spec.js" })
 });

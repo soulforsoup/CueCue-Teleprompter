@@ -81,6 +81,8 @@ body {
 	height: 100vh;
 	height: 100dvh;
 	overflow: hidden;
+	-webkit-text-size-adjust: 100%;
+	text-size-adjust: 100%;
 	background: var(--stage);
 	color: var(--ink);
 	font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
@@ -433,6 +435,7 @@ input[type="range"]::-moz-range-thumb {
 
 /* Settings */
 #settings {
+	position: relative; /* Keeps what's inside from making the page taller. */
 	flex: none;
 	width: 304px;
 	padding: 14px 18px;
@@ -1001,21 +1004,131 @@ dialog input[type="text"] {
 	}
 }
 
-@media (max-width: 760px) {
+/* Fingers need more room than a mouse. */
+@media (pointer: coarse) {
+	.button,
+	.button.small {
+		min-height: 44px;
+	}
+
+	.icon-button {
+		width: 44px;
+		height: 44px;
+	}
+
+	.panel-header .icon-button {
+		margin-right: -10px;
+	}
+
+	.link {
+		min-height: 44px;
+		padding: 0 8px;
+	}
+
+	/* iPhones zoom in on fields with smaller text. */
+	select,
+	input[type="text"],
+	.tox .tox-textfield,
+	.tox .tox-textarea {
+		min-height: 44px;
+		font-size: 16px !important;
+	}
+
+	input[type="range"] {
+		height: 40px;
+	}
+
+	input[type="range"]::-webkit-slider-thumb {
+		width: 26px;
+		height: 26px;
+		margin-top: -11px;
+	}
+
+	input[type="range"]::-moz-range-thumb {
+		width: 26px;
+		height: 26px;
+	}
+
+	.switch,
+	.segmented label {
+		min-height: 44px;
+	}
+
+	.segmented label {
+		display: grid;
+		place-items: center;
+	}
+
+	#prompterStyles span {
+		line-height: 44px;
+	}
+
+	.script-open {
+		min-height: 52px;
+	}
+
+	#toolbar .tox-tbtn {
+		min-width: 42px;
+		height: 42px;
+		margin: 2px 0;
+	}
+
+	#toolbar .tox-split-button,
+	#toolbar .tox-split-button .tox-tbtn {
+		height: 42px;
+	}
+
+	#toolbar .tox-split-button .tox-split-button__chevron {
+		min-width: 28px;
+	}
+
+	#prompterControls {
+		padding-top: 40px;
+	}
+
+	#prompterProgress {
+		top: 0;
+		height: 44px;
+	}
+
+	#prompterProgress::before,
+	#prompterProgress span {
+		top: 19px;
+	}
+
+	#prompterProgress::after {
+		top: 12px;
+		width: 20px;
+		height: 20px;
+		margin-left: -10px;
+	}
+}
+
+/* Phones, also on their side. The same condition is in js/appearance.js. */
+@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
 	#logo,
-	#appbar .label {
+	#scriptWords,
+	#appbar .label,
+	#closeIt .label {
 		display: none;
 	}
 
 	#appbar {
 		flex-wrap: wrap;
-		padding: 8px 10px;
-		padding-top: max(8px, env(safe-area-inset-top));
+		gap: 2px;
+		padding: 6px max(8px, env(safe-area-inset-right)) 6px max(8px, env(safe-area-inset-left));
+		padding-top: max(6px, env(safe-area-inset-top));
 	}
 
 	#appbar .button {
 		min-width: 44px;
 		min-height: 44px;
+		padding: 0;
+	}
+
+	#appbar #promptIt {
+		margin-left: auto;
+		padding: 0 14px 0 10px;
 	}
 
 	#scriptInfo {
@@ -1026,8 +1139,10 @@ dialog input[type="text"] {
 		border: 0;
 	}
 
-	#promptIt {
-		margin-left: auto;
+	#scriptStatus:not(.status-error) {
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 
 	#workspace {
@@ -1039,31 +1154,117 @@ dialog input[type="text"] {
 		border-radius: 0;
 	}
 
+	#promptcontainer {
+		padding-bottom: env(safe-area-inset-bottom);
+	}
+
+	/* A sheet at the bottom, so that the script shows what changes. */
 	#settings {
 		position: absolute;
-		top: 0;
 		right: 0;
 		bottom: 0;
+		left: 0;
 		z-index: 900;
-		width: 320px;
-		max-width: 100%;
-		border-radius: 14px 0 0 0;
-		box-shadow: var(--shadow);
+		width: auto;
+		height: 58%;
+		padding-top: 0;
+		padding-bottom: max(14px, env(safe-area-inset-bottom));
+		border-width: 1px 0 0;
+		border-radius: 16px 16px 0 0;
+		box-shadow: 0 -8px 30px rgba(0,0,0,0.3);
+		overscroll-behavior: contain;
 	}
 
-	#scriptList .icon-button {
-		width: 40px;
-		height: 44px;
+	#settings .panel-header {
+		position: sticky;
+		top: 0;
+		z-index: 1;
+		margin: 0 -18px;
+		padding: 6px 18px;
+		background: var(--surface);
 	}
 
-	/* These are also in the settings, or have a gesture. */
-	#smallerText,
-	#largerText {
-		display: none;
+	#scriptPanel {
+		padding-left: max(18px, env(safe-area-inset-left));
+		padding-bottom: env(safe-area-inset-bottom);
+	}
+
+	.dialog-buttons {
+		flex-wrap: wrap;
+	}
+
+	#prompterControls {
+		gap: 0;
+	}
+
+	.control {
+		min-width: 42px;
+	}
+
+	#prompterTime {
+		min-width: 46px;
 	}
 
 	.control.wide {
 		padding: 0 10px;
+	}
+}
+
+/* Phones on their side: everything in one row, and the settings next to the script. */
+@media (max-height: 500px) and (pointer: coarse) and (orientation: landscape) {
+	#appbar {
+		flex-wrap: nowrap;
+	}
+
+	#scriptInfo {
+		order: 0;
+		flex-basis: 0;
+		margin-left: 6px;
+	}
+
+	#promptIt {
+		margin-left: 6px;
+	}
+
+	#settings {
+		top: 0;
+		left: auto;
+		width: 340px;
+		height: auto;
+		padding-right: max(18px, env(safe-area-inset-right));
+		border-width: 0 0 0 1px;
+		border-radius: 0;
+	}
+
+	#prompterControls {
+		bottom: max(6px, env(safe-area-inset-bottom));
+	}
+}
+
+@media (max-width: 374px) {
+	#appbar .button {
+		min-width: 40px;
+	}
+
+	#promptIt .icon {
+		display: none;
+	}
+
+	#appbar #promptIt {
+		padding: 0 10px;
+	}
+
+	/* The settings have it too. */
+	#smallerText,
+	#largerText {
+		display: none;
+	}
+}
+
+/* With the keyboard open there's little left for the script. */
+@media (max-width: 760px), (max-height: 500px) and (pointer: coarse) {
+	.keyboard #scriptInfo {
+		display: none;
 	}
 }
 
