@@ -167,7 +167,7 @@
 		<div class="setting-buttons">
 			<button type="button" id="newScriptFromList" class="button small primary">New script</button>
 			<button type="button" id="importScripts" class="button small">Import files</button>
-			<input type="file" id="importInput" accept=".txt,.text,.html,.htm" multiple hidden>
+			<input type="file" id="importInput" accept=".docx,.txt,.text,.html,.htm" multiple hidden>
 		</div>
 		<ul id="scriptList"></ul>
 	</nav>
@@ -209,6 +209,14 @@
 	<dialog id="copyDialog" aria-labelledby="copyDialogTitle" aria-describedby="copyDialogText">
 		<h2 id="copyDialogTitle"></h2>
 		<p id="copyDialogText"></p>
+		<div id="copyDialogSteps">
+			<ol>
+				<li>Click &ldquo;Choose folder&rdquo;. Your Documents folder opens.</li>
+				<li>Make a <strong>new folder</strong> in it, for example &ldquo;Teleprompter scripts&rdquo;.</li>
+				<li>Select the new folder, and allow the browser to save changes to it.</li>
+			</ol>
+			<p class="help">Browsers don't allow choosing Documents, Desktop or Downloads themselves, only folders inside them.</p>
+		</div>
 		<p id="copyDialogError" class="status-error" role="alert"></p>
 		<div class="dialog-buttons">
 			<button type="button" class="button" id="cancelCopyDialog" data-close>Cancel</button>
@@ -294,7 +302,7 @@
 	<p><br></p>
 	<h3>Saving</h3>
 	<p>Scripts save as you type, and the bar at the top tells you when. In Chrome and Edge, they're also saved as files in a folder you choose. Other browsers can't do that, so you'll be asked to download a copy.</p>
-	<p>To get scripts back, or move them to another computer, use "Import files" in the "Scripts" list.</p>
+	<p>To get scripts back, or move them to another computer, use "Import files" in the "Scripts" list. It also takes Word documents (.docx) and text files.</p>
 	</template>
 
 	<script src="js/data.manager.js"></script>

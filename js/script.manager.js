@@ -328,7 +328,7 @@ var scriptManager = (function() {
                     if (accepted)
                         finish();
                     else
-                        $id("copyDialogError").textContent = "No folder was connected.";
+                        $id("copyDialogError").textContent = "No folder was connected. If the browser said it contains system files, make a new folder inside it and choose that one.";
                 }, function(err) {
                     console.error(err);
                     $id("copyDialogError").textContent = "That folder can't be used. Try another one.";
@@ -340,7 +340,8 @@ var scriptManager = (function() {
         $id("copyDialogTitle").textContent = canReconnect ? "Reconnect your folder" : "Where should your scripts be saved?";
         $id("copyDialogText").textContent = canReconnect ?
             "Your scripts are saved in \u201C" + name + "\u201D. The browser needs your permission to use it again. Choose \u201CAllow on every visit\u201D if it's offered, to not be asked next time." :
-            "Choose a folder on this computer, or make a new one. Every script is saved there as you type, so you won't lose them if the browser's data is cleared.";
+            "Every script is saved in a folder on this computer as you type, so you won't lose them if the browser's data is cleared.";
+        $id("copyDialogSteps").hidden = canReconnect;
         $id("copyDialogError").textContent = "";
         $id("reconnectFolder").hidden = !canReconnect;
         $id("reconnectFolder").onclick = attempt(scriptFiles.reconnect);
@@ -488,6 +489,43 @@ var scriptManager = (function() {
         }).join("\n");
     }
 
+    // The converter is large, so it's only loaded when it's needed.
+    function loadWordConverter() {
+        return new Promise(function(resolve, reject) {
+            if (window.mammoth) {
+                resolve();
+                return;
+            }
+            var script = document.createElement("script");
+            script.src = "mammoth/mammoth.browser.min.js";
+            script.onload = resolve;
+            script.onerror = function() {
+                script.remove();
+                reject(new Error("The Word converter could not be loaded."));
+            };
+            document.head.appendChild(script);
+        });
+    }
+
+    async function wordToHTML(file) {
+        await loadWordConverter();
+        var result = await window.mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() }, {
+                styleMap: ["u => u"],
+                ignoreEmptyParagraphs: false
+            }),
+            body = new DOMParser().parseFromString(result.value, "text/html").body;
+        // Word adds bookmarks of its own, and here those would become markers.
+        body.querySelectorAll("a:not([href])").forEach(function(bookmark) {
+            bookmark.replaceWith.apply(bookmark, Array.from(bookmark.childNodes));
+        });
+        // Empty lines need something in them to take up space.
+        body.querySelectorAll("p").forEach(function(paragraph) {
+            if (!paragraph.hasChildNodes())
+                paragraph.appendChild(document.createElement("br"));
+        });
+        return body.innerHTML.trim();
+    }
+
     function readFile(file) {
         return new Promise(function(resolve, reject) {
             var reader = new FileReader();
@@ -507,18 +545,20 @@ var scriptManager = (function() {
         files.reduce(function(previous, file) {
             return previous.then(function() {
                 var isHTML = /\.html?$/i.test(file.name) || file.type === "text/html",
-                    isText = /\.(txt|text)$/i.test(file.name) || file.type === "text/plain";
-                if (!isHTML && !isText) {
+                    isText = /\.(txt|text)$/i.test(file.name) || file.type === "text/plain",
+                    isWord = /\.docx$/i.test(file.name);
+                if (!isHTML && !isText && !isWord) {
                     failed.push(file.name);
                     return;
                 }
-                return readFile(file).then(function(text) {
-                    var name = file.name.replace(/\.(html?|txt|text)$/i, "").slice(0, MAX_NAME_LENGTH) || "Untitled",
-                        data = isHTML ? new DOMParser().parseFromString(text, "text/html").body.innerHTML.trim() : textToHTML(text),
+                return (isWord ? wordToHTML(file) : readFile(file)).then(function(text) {
+                    var name = file.name.replace(/\.(html?|txt|text|docx)$/i, "").slice(0, MAX_NAME_LENGTH) || "Untitled",
+                        data = isWord ? text : isHTML ? new DOMParser().parseFromString(text, "text/html").body.innerHTML.trim() : textToHTML(text),
                         script = createScript(name, data);
                     if (script)
                         imported.push(script);
-                }, function() {
+                }, function(err) {
+                    console.warn(err);
                     failed.push(file.name);
                 });
             });
@@ -531,7 +571,7 @@ var scriptManager = (function() {
                 toast(imported.length === 1 ? "Imported \u201C" + imported[0].name + "\u201D" : "Imported " + imported.length + " scripts");
             }
             if (failed.length)
-                window.alert("These files could not be imported: " + failed.join(", ") + ".\nOnly .txt and .html files are supported.");
+                window.alert("These files could not be imported: " + failed.join(", ") + ".\nOnly Word (.docx), .txt and .html files without a password are supported. Save older Word documents (.doc) as .docx first.");
         });
     }
 

@@ -9,10 +9,11 @@ It's a static website without a build step, so any web server or GitHub Pages ca
 
 Libraries
 -------------
-Both are included in this repository, minified and unmodified. Their full source code is at the links.
+These are included in this repository, minified and unmodified. Their full source code is at the links.
 
 * [TinyMCE](https://www.tiny.cloud/) 8.12.0, the text editor (GPL 2 or later), in `tinymce/`. [Source code](https://github.com/tinymce/tinymce/tree/8.12.0)
 * [KaTeX](https://katex.org/) 0.19.4, for equations (MIT), in `katex/`. [Source code](https://github.com/KaTeX/KaTeX/tree/v0.19.4)
+* [Mammoth](https://github.com/mwilliamson/mammoth.js) 1.13.1, to import Word documents (BSD 2-Clause), in `mammoth/`. [Source code](https://github.com/mwilliamson/mammoth.js/tree/1.13.1)
 
 ## Authors:
 *  Javier Cordero <javier@imaginary.tech>
