@@ -12,7 +12,7 @@ A free teleprompter that runs in your browser. There's nothing to install and no
 
 - **Write or import.** A full text editor that also imports Word documents (`.docx`), text and HTML files.
 - **Readable at a distance.** Set the text size and width, the colours, and the spacing between lines and after line breaks separately.
-- **Control it while you read.** Change the speed, pause, or drag the script, with the keyboard, mouse or touch. See the progress and the time left.
+- **Control it while you read.** Change the speed, pause, or drag the script, with the keyboard, mouse or touch. See the time left, and use the progress bar to go to any part.
 - **Works with teleprompter glass.** Mirror or flip the script, and prompt on a second screen while you edit on the first.
 - **Markers.** Jump to any part of the script with a key.
 - **Works offline.** After the first visit it doesn't need the internet, and it can be installed as an app.

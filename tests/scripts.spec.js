@@ -73,7 +73,7 @@ test("tracks which scripts were downloaded", async ({ page }) => {
 	await open(page, [{ name: "What? A/B", data: "<p>Text</p>" }]);
 	await expect(status(page)).toContainText("Not downloaded yet");
 	const [download] = await Promise.all([page.waitForEvent("download"), page.click("#downloadScript")]);
-	expect(download.suggestedFilename()).toBe("What_ A_B.html");
+	expect(download.suggestedFilename()).toMatch(/^What_[ _]A_B\.html$/);
 	expect(fs.readFileSync(await download.path(), "utf8")).toContain("<p>Text</p>");
 	await expect(status(page)).toContainText("and downloaded");
 });

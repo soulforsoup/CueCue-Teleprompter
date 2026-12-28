@@ -1,6 +1,7 @@
 /*
     Imaginary Teleprompter
     Copyright (C) 2015 Imaginary Sense Inc. and contributors
+    Modified for CueCue since December 2026: see CHANGELOG.txt
 
     This file is part of Imaginary Teleprompter.
 
@@ -25,7 +26,7 @@
 // Encapsulate the code in an anonymous self-invoking function.
 (function () {
     // Global objects
-    var settings, session, prompt, pointer, overlay, overlayFocus, styleSheet, editor, timer, clock;
+    var settings, session, prompt, pointer, overlay, overlayFocus, motion, editor, timer, clock;
     // Global variables
     var unit, x, velocity, sensitivity, speedMultip, relativeLimit, steps, play, timeoutStatus, invertedWheel, focus, promptStyleOption, flipV, flipH, fontSize, promptWidth, focusHeight, promptHeight, previousPromptHeight, screenHeight, previousScreenHeight, screenWidth, previousVerticalDisplacementCorrector, domain, debug, closing, cap, syncDelay;
 
@@ -52,7 +53,8 @@
         "fastForward":19,
         "rewind":20,
         "update":21,
-        "restart":22
+        "restart":22,
+        "seek":23
     });
 
     // Global constants
@@ -61,15 +63,6 @@
         inputCapDelay = 100,
         limit = 2600;
     
-    function initCSS() {
-        // Create style elements.
-        var styleElement = document.createElement('style');
-        // Append style elements to head.
-        document.head.appendChild(styleElement);
-        // Grab element's style sheet.
-        styleSheet = styleElement.sheet;
-    }
-
     function init() {
         // Local variables
         var flip;
@@ -111,9 +104,6 @@
         
         // Initialize domain for interprocess communication
         setDomain();
-
-        // Initialize CSS
-        initCSS();
 
         // Locate and set editor
         if (window.opener)
@@ -460,13 +450,12 @@
         timer.stop();
     }
 
-    document.addEventListener( 'transitionend', function() {
-        if(atStart()||atEnd()) {
+    function onMotionEnd() {
+        if (atStart()||atEnd()) {
             stopAll();
             timer.stop();
         }
-        if (debug) console.log("Reached end") && false;
-    }, false);
+    }
 
     // Gets variables from HTTP GET.
     function getUrlVars() {
@@ -527,14 +516,15 @@
     function setCurrPosStill( theCurrPos ) {
         if (theCurrPos===undefined)
             theCurrPos = getCurrPos();
-        prompt.style.transform = 'translateY('+theCurrPos+'px) scale('+(flipH?-1:1)+','+(flipV?-1:1)+')';
-        // If animation is running...
-        if (prompt.classList.contains("move")) {
-            // Stop animation by removing move class.
-            prompt.classList.remove("move");
-            // Delete animation rules before setting new ones.
-            styleSheet.deleteRule(0);
+        prompt.style.transform = getTransform(theCurrPos);
+        if (motion) {
+            motion.cancel();
+            motion = null;
         }
+    }
+
+    function getTransform( position ) {
+        return 'translateY('+position+'px) scale('+(flipH?-1:1)+','+(flipV?-1:1)+')';
     }
 
     function getDestination( currPos ) {
@@ -575,26 +565,21 @@
         // If no curve parameter, default to linear. This is the equivalent of a function overload.
         if (curve===undefined)
             curve = 'linear';
+        if (!(time>0)) {
+            setCurrPosStill(destination);
+            return;
+        }
         // Retain current position.
-        setCurrPosStill();
-        // Set new animation rules.
-        styleSheet.insertRule('\
-            .prompt.move {\
-                transform: translateY('+destination+'px) scale('+(flipH?-1:1)+','+(flipV?-1:1)+') !important;\
-                transition: transform '+time+'ms '+curve+';\
-        }', 0);
-        // Prevent race condition in Chrome by requesting for current position (not just transform) before resuming animation.
-        hack();
-
-        // Resume animation by re adding the class.
-        prompt.classList.add("move");
-        if (debug) setTimeout( function(){ console.log(/*"Curr: "+getCurrPos()+"\n*/"Dest: "+destination+"\nRemTime "+time) && false; }, 0);
-    }
-    //https://css-tricks.com/controlling-css-animations-transitions-javascript/
-
-    function hack() {
-        return prompt.getBoundingClientRect().top;
-        // return prompt.offsetTop;
+        var currPos = getCurrPos();
+        setCurrPosStill(currPos);
+        motion = prompt.animate(
+            [ { transform: getTransform(currPos) }, { transform: getTransform(destination) } ],
+            { duration: time, easing: curve, fill: "forwards" }
+        );
+        // Count from the frame on screen. It would skip one otherwise, at each change of speed.
+        if (document.timeline && document.timeline.currentTime !== null)
+            motion.startTime = document.timeline.currentTime;
+        motion.onfinish = onMotionEnd;
     }
 
     function focusVerticalDisplacementCorrector() {
@@ -884,17 +869,117 @@
     }
 
     function internalIncreaseFontSize() {
-        if (debug) console.log("Increasing font size.");
-        if (fontSize<2.5)
-            fontSize+=0.04;
-        updateFont();
+        changeFontSize(Math.min(fontSize+0.04, 2.5));
     }
 
     function internalDecreaseFontSize() {
-        if (debug) console.log("Decreasing font size.");
-        if (fontSize>0.01)
-        fontSize-=0.04;
-        updateFont();
+        changeFontSize(Math.max(fontSize-0.04, 0.2));
+    }
+
+    // The words being read stay where they are, although the lines before them change.
+    function changeFontSize(size) {
+        var place = getReadingPlace();
+        fontSize = size;
+        prompt.style.fontSize = fontSize+'em';
+        overlayFocus.style.fontSize = fontSize+'em';
+        setPromptHeight();
+        setFocusHeight();
+        unit = focusHeight/80;
+        relativeLimit = limit*unit;
+        previousPromptHeight = promptHeight;
+        previousVerticalDisplacementCorrector = focusVerticalDisplacementCorrector();
+        setCurrPosStill(clampPosition(getPositionOf(place)));
+        resumeAnimation();
+        sendStatus(false);
+    }
+
+    function clampPosition(position) {
+        return Math.min(Math.max(position, Math.min(screenHeight-promptHeight, 0)), 0);
+    }
+
+    // Distances from the start of the script, also when it's flipped.
+    function getLine(range) {
+        var rect = range.getBoundingClientRect(),
+            script = prompt.getBoundingClientRect();
+        return {
+            top: flipV ? script.bottom-rect.bottom : rect.top-script.top,
+            height: rect.height
+        };
+    }
+
+    function getReadingLine() {
+        var line = focusVerticalDisplacementCorrector();
+        return flipV ? promptHeight+getCurrPos()-line : line-getCurrPos();
+    }
+
+    function getReadingPlace() {
+        var reading = getReadingLine(),
+            walker = document.createTreeWalker(prompt, NodeFilter.SHOW_TEXT),
+            range = document.createRange(),
+            before = null,
+            node, line;
+        while ((node = walker.nextNode())) {
+            range.selectNodeContents(node);
+            line = getLine(range);
+            if (!node.length || !line.height)
+                continue;
+            if (line.top+line.height > reading)
+                break;
+            before = node;
+        }
+        // Past the last line.
+        if (!node)
+            return { fromEnd: promptHeight-reading };
+        // Before the first line.
+        if (!before && line.top > reading)
+            return { fromStart: reading };
+        // The middle of the line, since that's what moves the least when the lines change.
+        var first = findCharacter(node, function(character) {
+                return character.top+character.height > reading;
+            }),
+            top = getCharacter(node, first).top,
+            last = findCharacter(node, function(character) {
+                return character.top > top+character.height/2;
+            }),
+            offset = Math.floor((first+last)/2);
+        line = getCharacter(node, offset);
+        return { node: node, offset: offset, lines: (reading-line.top)/line.height };
+    }
+
+    function getCharacter(node, offset) {
+        var range = document.createRange();
+        offset = Math.min(offset, node.length-1);
+        range.setStart(node, offset);
+        range.setEnd(node, offset+1);
+        return getLine(range);
+    }
+
+    // The first character for which it's true, since they're in order.
+    function findCharacter(node, isAfter) {
+        var low = 0,
+            high = node.length;
+        while (low < high) {
+            var middle = (low+high)>>1,
+                character = getCharacter(node, middle);
+            // Spaces where a line wraps may not have a size.
+            if (character.height && isAfter(character))
+                high = middle;
+            else
+                low = middle+1;
+        }
+        return Math.min(low, node.length-1);
+    }
+
+    function getPositionOf(place) {
+        var reading, line;
+        if (place.node) {
+            line = getCharacter(place.node, place.offset);
+            reading = line.top+place.lines*line.height;
+        }
+        else
+            reading = place.fromEnd === undefined ? place.fromStart : promptHeight-place.fromEnd;
+        line = focusVerticalDisplacementCorrector();
+        return flipV ? reading+line-promptHeight : line-reading;
     }
 
     function updateFont() {
@@ -1010,11 +1095,15 @@
         }, 0);
         */
         // If the event comes from the same domain...
-        if (!cap&&!event.domain||event.domain===getDomain()) {
+        if (!event.domain||event.domain===getDomain()) {
             // Act according to the message.
             var message = event.data;
-            if(message.request==command.increaseVelocity||message.request==command.decreaseVelocity)
+            // Limits how fast the speed changes while holding a key.
+            if (message.request===command.incVelocity||message.request===command.decVelocity) {
+                if (cap)
+                    return;
                 setCap();
+            }
             switch (message.request) {
                 case 1 :
                     internalIncreaseVelocity();
@@ -1085,6 +1174,9 @@
                 case command.restart :
                     internalRestart();
                     break;
+                case command.seek :
+                    internalSeek(message.data);
+                    break;
                 case command.rewind :
                     internalRewind();
                     break;
@@ -1116,6 +1208,21 @@
         updateVelocity();
         resumeAnimation();
         timeout(0.5, syncPrompters);
+    }
+
+    // Moves to a part of the script, from 0 to 1.
+    function internalSeek(progress) {
+        var length = Math.max(promptHeight-screenHeight, 0);
+        setCurrPosStill(-length*(flipV ? 1-progress : progress));
+        // It stops by itself at the end. Going back from there continues.
+        if (play && velocity === 0 && progress < 1) {
+            x = 2;
+            updateVelocity();
+        }
+        resumeAnimation();
+        sendStatus(false);
+        if (timeoutStatus)
+            window.clearTimeout(timeoutStatus);
     }
 
     // Tells the editor how it's going, for its controls.

@@ -2,6 +2,7 @@
 <!--
 	Imaginary Teleprompter
 	Copyright (C) 2015 Imaginary Sense Inc. and contributors
+	Modified for CueCue since December 2026: see CHANGELOG.txt
 
 	This file is part of Imaginary Teleprompter.
 
@@ -201,7 +202,7 @@
 		<iframe id="teleprompterframe" src="blank.html" title="Prompter"></iframe>
 	</div>
 	<div id="prompterControls" role="toolbar" aria-label="Prompter controls" hidden>
-		<div id="prompterProgress" role="progressbar" aria-label="Progress" aria-valuemin="0" aria-valuemax="100"><span></span></div>
+		<div id="prompterProgress" role="slider" tabindex="0" title="Click or drag to move through the script" aria-label="Position in the script" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>
 		<button type="button" id="restart" class="control" title="Back to the start" aria-label="Back to the start"><svg class="icon" aria-hidden="true"><use href="#icon-restart"/></svg></button>
 		<button type="button" id="slower" class="control" title="Slower (Up)" aria-label="Slower"><svg class="icon" aria-hidden="true"><use href="#icon-minus"/></svg></button>
 		<button type="button" id="playPause" class="control" title="Pause or resume (Space)" aria-label="Pause"><svg class="icon" aria-hidden="true"><use href="#icon-pause"/></svg></button>
@@ -282,7 +283,7 @@
 	<h3>While prompting</h3>
 	<ol>
 	<li>Up and Down, W and S, or the mouse wheel change the speed. Move the mouse or tap to see the on-screen buttons.</li>
-	<li>Space, or a click or tap on the script, pauses and resumes. Drag the script to move it.</li>
+	<li>Space, or a click or tap on the script, pauses and resumes. Drag the script to move it, or use the bar above the buttons to go to any part of it.</li>
 	<li>Left and Right, or A and D, change the text size.</li>
 	<li>Page Up and Page Down move half a screen.</li>
 	<li>Backspace restarts the timer.</li>

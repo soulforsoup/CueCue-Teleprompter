@@ -1,6 +1,7 @@
 /*
 	Imaginary Teleprompter
 	Copyright (C) 2015 Imaginary Sense Inc. and contributors
+	Modified for CueCue since December 2026: see CHANGELOG.txt
 
 	This file is part of Imaginary Teleprompter.
 

@@ -1,6 +1,7 @@
 /*
 	Imaginary Teleprompter
 	Copyright (C) 2015 Imaginary Sense Inc. and contributors
+	Modified for CueCue since December 2026: see CHANGELOG.txt
 
 	This file is part of Imaginary Teleprompter.
 
@@ -728,7 +729,7 @@ fieldset.setting {
 	align-items: center;
 	gap: 2px;
 	max-width: calc(100vw - 16px);
-	padding: 8px;
+	padding: 28px 8px 8px;
 	border: 1px solid rgba(255,255,255,0.16);
 	border-radius: 16px;
 	background: rgba(28,26,36,0.94);
@@ -747,21 +748,59 @@ fieldset.setting {
 	pointer-events: auto;
 }
 
+/* Easier to hit than it looks: the track is thinner than the element. */
 #prompterProgress {
+	--progress: 0%;
 	position: absolute;
-	top: -1px;
-	right: 16px;
-	left: 16px;
-	height: 3px;
-	border-radius: 2px;
-	background: rgba(255,255,255,0.2);
-	overflow: hidden;
+	top: 2px;
+	right: 18px;
+	left: 18px;
+	height: 26px;
+	cursor: pointer;
+	touch-action: none;
+}
+
+#prompterProgress::before,
+#prompterProgress span {
+	content: "";
+	position: absolute;
+	top: 10px;
+	left: 0;
+	height: 6px;
+	border-radius: 3px;
+}
+
+#prompterProgress::before {
+	width: 100%;
+	background: rgba(255,255,255,0.25);
 }
 
 #prompterProgress span {
-	display: block;
-	height: 100%;
+	width: var(--progress);
 	background: #FFE34D;
+}
+
+#prompterProgress::after {
+	content: "";
+	position: absolute;
+	top: 6px;
+	left: var(--progress);
+	width: 14px;
+	height: 14px;
+	margin-left: -7px;
+	border-radius: 50%;
+	background: #FFE34D;
+	transition: transform 0.12s;
+}
+
+#prompterProgress:hover::after,
+#prompterProgress:active::after {
+	transform: scale(1.25);
+}
+
+#prompterProgress:focus-visible {
+	border-radius: 6px;
+	outline-color: #FFF;
 }
 
 .control {

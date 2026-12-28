@@ -1,6 +1,7 @@
 /*
 	Imaginary Teleprompter
 	Copyright (C) 2015 Imaginary Sense Inc. and contributors
+	Modified for CueCue since December 2026: see CHANGELOG.txt
 
 	This file is part of Imaginary Teleprompter.
 
@@ -21,6 +22,8 @@
 // Main program of the editor page: settings, and starting and controlling prompters.
 (function() {
     'use strict';
+
+    var seeking = false, prompterProgress = 0, leavingFullscreen = false;
 
     // Shared with teleprompter.js.
     var command = Object.freeze({
@@ -45,7 +48,8 @@
         "fastForward": 19,
         "rewind": 20,
         "update": 21,
-        "restart": 22
+        "restart": 22,
+        "seek": 23
     });
 
     // Any other key jumps to the marker with that name.
@@ -331,6 +335,7 @@
         scriptManager.closeList();
         $id("prompterControls").hidden = false;
         $id("prompterControls").classList.toggle("external", !here);
+        seeking = false;
         showStatus({ progress: 0, playing: true, timeLeft: null });
         showControls();
         $id("updateIt").hidden = here;
@@ -376,11 +381,70 @@
         var percentage = Math.round(status.progress * 100),
             seconds = Math.round(status.timeLeft / 1000);
         $id("prompterProgress").setAttribute("aria-valuenow", percentage);
-        $id("prompterProgress").firstElementChild.style.width = status.progress * 100 + "%";
+        $id("prompterProgress").setAttribute("aria-valuetext", percentage + "%");
+        // Don't move it away from the finger that drags it.
+        if (!seeking)
+            showProgress(status.progress);
         $id("prompterTime").textContent = status.timeLeft === null ? "\u2013:\u2013\u2013" :
             Math.floor(seconds / 60) + ":" + String(seconds % 60).padStart(2, "0");
         $id("playPause").setAttribute("aria-label", status.playing ? "Pause" : "Resume");
         $id("playPause").querySelector("use").setAttribute("href", status.playing ? "#icon-pause" : "#icon-play");
+    }
+
+    function showProgress(progress) {
+        prompterProgress = progress;
+        $id("prompterProgress").style.setProperty("--progress", progress * 100 + "%");
+    }
+
+    function seek(progress) {
+        progress = Math.min(Math.max(progress, 0), 1);
+        showProgress(progress);
+        broadcast({ request: command.seek, data: progress });
+    }
+
+    // Like the one of a video: click anywhere, or drag it.
+    function initProgress() {
+        var bar = $id("prompterProgress");
+        function seekToPointer(event) {
+            var track = bar.getBoundingClientRect();
+            seek((event.clientX - track.left) / track.width);
+        }
+        function stop() {
+            if (!seeking)
+                return;
+            seeking = false;
+            if (inFrame)
+                focusPrompter();
+        }
+        bar.addEventListener("pointerdown", function(event) {
+            if (event.button)
+                return;
+            seeking = true;
+            bar.setPointerCapture(event.pointerId);
+            seekToPointer(event);
+        });
+        bar.addEventListener("pointermove", function(event) {
+            if (seeking)
+                seekToPointer(event);
+        });
+        bar.addEventListener("pointerup", stop);
+        bar.addEventListener("pointercancel", stop);
+        bar.addEventListener("keydown", function(event) {
+            var progress = {
+                ArrowLeft: prompterProgress - 0.02,
+                ArrowDown: prompterProgress - 0.02,
+                ArrowRight: prompterProgress + 0.02,
+                ArrowUp: prompterProgress + 0.02,
+                PageDown: prompterProgress - 0.1,
+                PageUp: prompterProgress + 0.1,
+                Home: 0,
+                End: 1
+            }[event.key];
+            if (progress === undefined)
+                return;
+            event.preventDefault();
+            seek(progress);
+        });
     }
 
     function updatePrompter() {
@@ -434,6 +498,7 @@
         $id("promptIt").onclick = startPrompting;
         $id("closeIt").onclick = stopPrompting;
         $id("updateIt").onclick = updatePrompter;
+        initProgress();
         [["slower", command.decVelocity], ["playPause", command.togglePlay], ["faster", command.incVelocity],
             ["restart", command.restart], ["smallerText", command.decFont], ["largerText", command.incFont]].forEach(function(control) {
             $id(control[0]).onclick = function() {
@@ -460,8 +525,20 @@
     }
 
     function exitFullscreen() {
-        if (getFullscreenElement())
+        if (getFullscreenElement()) {
+            leavingFullscreen = true;
             (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+        }
+    }
+
+    // Browsers use up the Esc that leaves fullscreen, so the prompter doesn't get it.
+    function onFullscreenChange() {
+        if (getFullscreenElement())
+            return;
+        // With touch it's a gesture, that's too easy to make by accident.
+        if (!leavingFullscreen && inFrame && window.matchMedia("(pointer: fine)").matches)
+            stopPrompting();
+        leavingFullscreen = false;
     }
 
     function toggleFullscreen() {
@@ -534,6 +611,8 @@
             openStyleDialog(themes.get(styleId));
         };
         document.addEventListener("keydown", onKeyDown);
+        document.addEventListener("fullscreenchange", onFullscreenChange);
+        document.addEventListener("webkitfullscreenchange", onFullscreenChange);
         $id("prompterControls").addEventListener("pointermove", showControls);
         // Keeps the site working offline.
         if ("serviceWorker" in navigator)

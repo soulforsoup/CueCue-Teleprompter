@@ -54,6 +54,101 @@ test("the controls hide, come back, restart and stop", async ({ page }) => {
 	await expect(page.locator("#framecontainer")).toBeHidden();
 });
 
+// Records where the paragraph being read is in every frame, while it does something.
+async function record(page, frame, action) {
+	await frame.locator(".prompt").evaluate((el) => {
+		const distance = (p) => {
+			const { top, bottom } = p.getBoundingClientRect();
+			return Math.max(top - innerHeight / 2, innerHeight / 2 - bottom, 0);
+		};
+		const paragraph = [...el.querySelectorAll("p")].sort((a, b) => distance(a) - distance(b))[0];
+		window.positions = [];
+		window.recording = true;
+		(function next() {
+			const rect = paragraph.getBoundingClientRect();
+			positions.push({ top: rect.top, height: rect.height });
+			if (recording)
+				requestAnimationFrame(next);
+		})();
+	});
+	await action();
+	return frame.locator(".prompt").evaluate(() => {
+		window.recording = false;
+		return window.positions;
+	});
+}
+
+async function pressSlowly(page, key) {
+	for (let i = 0; i < 5; i++) {
+		await page.keyboard.press(key);
+		await page.waitForTimeout(150);
+	}
+}
+
+for (const [name, primary] of [["", "1"], [" when upside down", "4"]]) {
+	test("changing the text size keeps the place" + name, async ({ page }) => {
+		await page.selectOption("#primary", primary);
+		const frame = await prompt(page);
+		await page.locator("#prompterProgress").press("PageUp");
+		for (let i = 0; i < 3; i++)
+			await page.locator("#prompterProgress").press("PageUp");
+		await page.mouse.click(400, 300);
+		await expect(playPause(page)).toHaveAttribute("aria-label", "Resume");
+		for (const key of ["ArrowRight", "ArrowLeft"]) {
+			const positions = await record(page, frame, () => pressSlowly(page, key));
+			expect(positions[0].height).not.toBe(positions.at(-1).height);
+			// What's being read stays in the middle of the screen, or very near.
+			for (const { top, height } of positions) {
+				expect(top).toBeLessThan(400 + 70);
+				expect(top + height).toBeGreaterThan(400 - 70);
+			}
+		}
+	});
+}
+
+test("changing the speed doesn't jump", async ({ page }) => {
+	const frame = await prompt(page);
+	const positions = await record(page, frame, () => pressSlowly(page, "ArrowDown"));
+	for (let i = 1; i < positions.length; i++)
+		expect(positions[i].top).toBeLessThanOrEqual(positions[i - 1].top + 0.1);
+	expect(positions[0].top - positions.at(-1).top).toBeGreaterThan(10);
+});
+
+test("the progress bar can be clicked and dragged", async ({ page }) => {
+	const frame = await prompt(page);
+	await page.mouse.move(400, 300); // Shows the controls.
+	await expect(page.locator("#prompterControls")).toHaveCSS("opacity", "1");
+	const bar = await page.locator("#prompterProgress").boundingBox();
+	const y = bar.y + bar.height / 2;
+	const progress = () => frame.locator(".prompt").evaluate((el) =>
+		-el.getBoundingClientRect().top / (el.clientHeight - innerHeight));
+	await page.mouse.click(bar.x + bar.width / 2, y);
+	await expect.poll(progress).toBeCloseTo(0.5, 1);
+	await expectMoving(frame);
+	await page.mouse.move(bar.x + bar.width / 2, y);
+	await page.mouse.down();
+	await page.mouse.move(bar.x + bar.width * 0.2, y + 60, { steps: 5 });
+	await expect.poll(progress).toBeCloseTo(0.2, 1);
+	await page.mouse.up();
+	await expectMoving(frame);
+	// It stops at the end, and continues from anywhere else.
+	await page.mouse.click(bar.x + bar.width - 1, y);
+	await expect(playPause(page)).toHaveAttribute("aria-label", "Resume", { timeout: 10000 });
+	await page.mouse.click(bar.x + bar.width * 0.3, y);
+	await expect(playPause(page)).toHaveAttribute("aria-label", "Pause");
+	await expectMoving(frame);
+	// The keys still go to the prompter.
+	await page.keyboard.press("Space");
+	await expect(playPause(page)).toHaveAttribute("aria-label", "Resume");
+});
+
+test("leaving fullscreen goes back to the editor", async ({ page }) => {
+	await prompt(page);
+	test.skip(!await page.evaluate(() => !!document.fullscreenElement), "No fullscreen here.");
+	await page.evaluate(() => document.exitFullscreen());
+	await expect(page.locator("#framecontainer")).toBeHidden();
+});
+
 test("Escape goes back to the editor", async ({ page }) => {
 	await prompt(page);
 	await page.keyboard.press("Escape");
@@ -63,7 +158,7 @@ test("Escape goes back to the editor", async ({ page }) => {
 test("progress goes up when upside down", async ({ page }) => {
 	await page.selectOption("#primary", "4");
 	await prompt(page);
-	const progress = () => page.locator("#prompterProgress span").evaluate((el) => parseFloat(el.style.width));
+	const progress = () => page.locator("#prompterProgress").evaluate((el) => parseFloat(el.style.getPropertyValue("--progress")));
 	const before = await progress();
 	expect(before).toBeLessThan(50);
 	await expect.poll(progress).toBeGreaterThan(before);
