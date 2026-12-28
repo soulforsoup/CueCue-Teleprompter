@@ -1,4 +1,4 @@
-# Modified Teleprompter
+# CueCue
 A teleprompter that runs in your browser, with nothing to install: [soulforsoup.github.io/Modified-Teleprompter](https://soulforsoup.github.io/Modified-Teleprompter/)
 
 This is a modified version of [Imaginary Teleprompter](https://github.com/ImaginarySense/Imaginary-Teleprompter) by Imaginary Sense Inc., modified since 28 December 2026. See the [changelog](CHANGELOG.txt) for what's different. It isn't made or endorsed by Imaginary Sense.

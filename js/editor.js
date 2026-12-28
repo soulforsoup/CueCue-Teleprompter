@@ -489,7 +489,7 @@
     }
 
     function factoryReset() {
-        if (!window.confirm("You've pressed F6. Do you want to reset Teleprompter? You will lose all your scripts, settings and custom styles."))
+        if (!window.confirm("You've pressed F6. Do you want to reset CueCue? You will lose all your scripts, settings and custom styles."))
             return;
         abandoned = true;
         scriptManager.abandon();

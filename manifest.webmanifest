@@ -1,6 +1,6 @@
 {
-	"name": "Teleprompter",
-	"short_name": "Teleprompter",
+	"name": "CueCue",
+	"short_name": "CueCue",
 	"description": "A teleprompter that runs in your browser.",
 	"id": "./",
 	"start_url": "./",
