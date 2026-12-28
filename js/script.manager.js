@@ -281,6 +281,9 @@ var scriptManager = (function() {
     function onEditorChange() {
         if (!editor || current.guide || abandoned)
             return;
+        // The editor also reports changes when nothing did, such as after saving.
+        if (saveTimer === null && !hasUnsavedChanges())
+            return;
         // While saving fails, leave the explanation on screen.
         if (!saveFailed)
             setStatus("unsaved", "Unsaved changes\u2026");
@@ -401,17 +404,42 @@ var scriptManager = (function() {
         await loadWordConverter();
         var result = await window.mammoth.convertToHtml({ arrayBuffer: await file.arrayBuffer() }, {
                 styleMap: ["u => u"],
-                ignoreEmptyParagraphs: false
+                ignoreEmptyParagraphs: false,
+                // They're removed below, so don't spend time reading them.
+                convertImage: window.mammoth.images.imgElement(async function() {
+                    return { src: "" };
+                })
             }),
             body = new DOMParser().parseFromString(result.value, "text/html").body;
         // Word adds bookmarks of its own, and here those would become markers.
         body.querySelectorAll("a:not([href])").forEach(function(bookmark) {
             bookmark.replaceWith.apply(bookmark, Array.from(bookmark.childNodes));
         });
-        // Empty lines need something in them to take up space.
-        body.querySelectorAll("p").forEach(function(paragraph) {
-            if (!paragraph.hasChildNodes())
-                paragraph.appendChild(document.createElement("br"));
+        // Images aren't read out, and large ones don't fit in the browser's storage.
+        body.querySelectorAll("img").forEach(function(image) {
+            var paragraph = image.closest("p");
+            image.remove();
+            if (paragraph && !paragraph.textContent.trim() && !paragraph.querySelector("img"))
+                paragraph.remove();
+        });
+        // Everything in the prompter's text size, so headings only stay bold.
+        body.querySelectorAll("h1, h2, h3, h4, h5, h6").forEach(function(heading) {
+            var paragraph = document.createElement("p"),
+                bold = document.createElement("strong");
+            bold.append.apply(bold, Array.from(heading.childNodes));
+            if (bold.textContent.trim())
+                paragraph.appendChild(bold);
+            heading.replaceWith(paragraph);
+        });
+        // At most one empty line in a row, and none at the start or the end.
+        Array.from(body.children).forEach(function(paragraph) {
+            if (paragraph.tagName !== "P" || paragraph.textContent.trim())
+                return;
+            var next = paragraph.nextElementSibling;
+            if (!paragraph.previousElementSibling || !next || next.tagName === "P" && !next.textContent.trim())
+                paragraph.remove();
+            else
+                paragraph.replaceChildren(document.createElement("br"));
         });
         return body.innerHTML.trim();
     }
@@ -432,6 +460,8 @@ var scriptManager = (function() {
             files = Array.from(input.files),
             failed = [],
             imported = [];
+        if (files.length)
+            toast("Importing\u2026");
         files.reduce(function(previous, file) {
             return previous.then(function() {
                 var isHTML = /\.html?$/i.test(file.name) || file.type === "text/html",

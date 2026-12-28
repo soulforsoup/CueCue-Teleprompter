@@ -1,7 +1,7 @@
 CHANGELOG
 
 Modified-Teleprompter fork (changes to Imaginary Teleprompter made from 28.12.2026)
-> Import Word documents (.docx), using Mammoth 1.13.1.
+> Import Word documents (.docx), using Mammoth 1.13.1. Their text takes the size and spacing of the prompter, and images are left out.
 > Shows which scripts were downloaded, and reminds you to when closing the page.
 > New defaults: yellow text on black, and no shading around the reading area.
 > Line spacing and break spacing (after pressing Enter) are now separate settings that don't affect each other.
