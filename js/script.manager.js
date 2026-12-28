@@ -14,7 +14,8 @@ var scriptStore = (function() {
     'use strict';
 
     var SCRIPTS_KEY = "IFTeleprompterSideBar",
-        LAST_KEY = "IFTeleprompterLastScript";
+        LAST_KEY = "IFTeleprompterLastScript",
+        DOWNLOADS_KEY = "IFTeleprompterDownloads";
 
     function createID(taken) {
         var id;
@@ -111,6 +112,25 @@ var scriptStore = (function() {
         write(scripts);
     }
 
+    // Which version of each script was last downloaded.
+    function getDownloads() {
+        return dataManager.getJSON(DOWNLOADS_KEY) || {};
+    }
+
+    function isDownloaded(script) {
+        return getDownloads()[script.id] === (script.modified || 0);
+    }
+
+    function setDownloaded(script) {
+        var downloads = getDownloads();
+        downloads[script.id] = script.modified || 0;
+        try {
+            dataManager.setItem(DOWNLOADS_KEY, JSON.stringify(downloads));
+        } catch (err) {
+            console.error(err); // The reminder to download it will stay.
+        }
+    }
+
     function remove(id) {
         write(read().filter(function(script) {
             return script.id !== id;
@@ -125,6 +145,14 @@ var scriptStore = (function() {
         saveData: saveData,
         rename: rename,
         remove: remove,
+        isDownloaded: isDownloaded,
+        setDownloaded: setDownloaded,
+        // Those that would be lost with the browser's data.
+        listNotDownloaded: function() {
+            return read().filter(function(script) {
+                return script.data && !isDownloaded(script);
+            });
+        },
         getLast: function() {
             return localStorage.getItem(LAST_KEY);
         },
@@ -151,7 +179,6 @@ var scriptManager = (function() {
         saveTimer = null,
         saveFailed = false,
         toastTimer = null,
-        copyProblem = "",       // Why the last copy to the folder failed.
         abandoned = false;      // True after a factory reset: nothing may be saved.
 
     function $id(id) {
@@ -176,25 +203,15 @@ var scriptManager = (function() {
     function showSavedStatus() {
         if (current.guide)
             setStatus("guide", "Built-in guide, read only. Create a new script to start writing.");
-        else if (scriptFiles.hasCopy(current))
-            setStatus("saved", (scriptFiles.usesDownloads() ? "Saved and downloaded" : "Saved in \u201C" + scriptFiles.folderName() + "\u201D") +
-                (current.modified ? " at " + formatTime(current.modified) : ""));
-        else if (scriptFiles.usesDownloads())
-            setStatus("unsaved", "Only in this browser. Click Save to download a copy.");
-        else if (!scriptFiles.isReady())
-            setStatus("error", "Only in this browser, the folder isn't available. Click Save to fix it.");
-        else if (copyProblem)
-            setStatus("error", copyProblem);
-        else
-            setStatus("unsaved", "Copying to \u201C" + scriptFiles.folderName() + "\u201D\u2026");
-    }
-
-    function showCopyInfo() {
-        $id("copyInfo").textContent = scriptFiles.usesDownloads() ?
-            "Kept in this browser, plus the copies you download." :
-            scriptFiles.folderName() ? "Kept in this browser and in your folder \u201C" + scriptFiles.folderName() + "\u201D." :
-            "Choose a folder to keep your scripts in.";
-        $id("changeFolder").hidden = !scriptFiles.supported;
+        else {
+            var time = current.modified ? " at " + formatTime(current.modified) : "";
+            if (!current.data)
+                setStatus("saved", "Saved in this browser" + time);
+            else if (scriptStore.isDownloaded(current))
+                setStatus("saved", "Saved in this browser" + time + ", and downloaded");
+            else
+                setStatus("unsaved", "Saved in this browser only" + time + ". Not downloaded yet.");
+        }
     }
 
     function toast(message) {
@@ -251,150 +268,14 @@ var scriptManager = (function() {
         }
         saveFailed = false;
         showSavedStatus();
-        if (!scriptFiles.hasCopy(current))
-            copyToFolder();
         return true;
     }
 
-    // Brings the folder up to date with every script, not just the open one.
-    function copyToFolder() {
-        return scriptFiles.sync().then(function() {
-            copyProblem = "";
-        }, function(err) {
-            console.error(err);
-            copyProblem = "Saved in this browser, but not in \u201C" + scriptFiles.folderName() + "\u201D. Check that the disk isn't full, then click Save.";
-        }).then(function() {
-            if (!saveFailed && !hasUnsavedChanges())
-                showSavedStatus();
-        });
-    }
-
     function saveNow() {
-        if (!editor)
-            return;
-        if (current.guide) {
-            newScript();
-            return;
-        }
-        if (!save())
-            return;
-        requireCopies(function() {
-            if (scriptFiles.usesDownloads()) {
-                if (scriptFiles.hasCopy(current))
-                    toast("You already have the latest version");
-                else
-                    download(current.id);
-                return;
-            }
-            copyToFolder().then(function() {
-                if (scriptFiles.hasCopy(current))
-                    toast("\u201C" + current.name + "\u201D saved in \u201C" + scriptFiles.folderName() + "\u201D");
-            });
-        }, true);
-    }
-
-    /* Copies outside of the browser. They aren't optional. */
-
-    // Calls back once there's somewhere to keep copies, asking the user if needed.
-    function requireCopies(then, canCancel) {
-        if (scriptFiles.isReady())
-            then();
-        else
-            openCopyDialog(then, canCancel);
-    }
-
-    function openCopyDialog(then, canCancel) {
-        var dialog = $id("copyDialog"),
-            name = scriptFiles.folderName(),
-            settled = false;
-        if (dialog.open)
-            return;
-
-        function finish() {
-            settled = true;
-            dialog.close();
-            showCopyInfo();
-            if (!current.guide)
-                showSavedStatus();
-            copyToFolder();
-            then();
-        }
-
-        // Runs one of the browser's own prompts, and carries on if the user accepts.
-        function attempt(action) {
-            return function() {
-                $id("copyDialogError").textContent = "";
-                action().then(function(accepted) {
-                    if (accepted)
-                        finish();
-                    else
-                        $id("copyDialogError").textContent = "No folder was connected. If the browser said it contains system files, make a new folder inside it and choose that one.";
-                }, function(err) {
-                    console.error(err);
-                    $id("copyDialogError").textContent = "That folder can't be used. Try another one.";
-                });
-            };
-        }
-
-        var canReconnect = !!name && !scriptFiles.isReady();
-        $id("copyDialogTitle").textContent = canReconnect ? "Reconnect your folder" : "Where should your scripts be saved?";
-        $id("copyDialogText").textContent = canReconnect ?
-            "Your scripts are saved in \u201C" + name + "\u201D. The browser needs your permission to use it again. Choose \u201CAllow on every visit\u201D if it's offered, to not be asked next time." :
-            "Every script is saved in a folder on this computer as you type, so you won't lose them if the browser's data is cleared.";
-        $id("copyDialogSteps").hidden = canReconnect;
-        $id("copyDialogError").textContent = "";
-        $id("reconnectFolder").hidden = !canReconnect;
-        $id("reconnectFolder").onclick = attempt(scriptFiles.reconnect);
-        $id("chooseFolder").textContent = canReconnect ? "Choose another" : "Choose folder";
-        $id("chooseFolder").classList.toggle("primary", !canReconnect);
-        $id("chooseFolder").onclick = attempt(scriptFiles.choose);
-        $id("useDownloads").onclick = function() {
-            scriptFiles.useDownloads();
-            finish();
-        };
-        $id("cancelCopyDialog").hidden = !canCancel;
-        dialog.onclose = function() {
-            // Browsers let a second Esc close any dialog.
-            if (!settled && !canCancel)
-                dialog.showModal();
-        };
-        dialog.oncancel = function(event) {
-            if (!canCancel)
-                event.preventDefault();
-        };
-        dialog.showModal();
-    }
-
-    function needsDownload() {
-        return !current.guide && !abandoned && scriptFiles.usesDownloads() && !!current.data && !scriptFiles.hasCopy(current);
-    }
-
-    // Without a folder, the open script has to be downloaded before going on.
-    function requireDownload(then) {
-        var dialog = $id("downloadDialog");
-        if (!needsDownload()) {
-            then();
-            return;
-        }
-        if (dialog.open)
-            return;
-        $id("downloadDialogName").textContent = current.name;
-        $id("downloadDialogConfirm").onclick = function() {
-            dialog.close();
-            download(current.id);
-            then();
-        };
-        dialog.showModal();
-    }
-
-    function newScript() {
-        if (!editor || !canLeaveCurrent())
-            return;
-        requireCopies(function() {
-            requireDownload(function() {
-                openNameDialog("new");
-            });
-        }, true);
+        if (current.guide)
+            openNameDialog("new");
+        else if (save())
+            toast("\u201C" + current.name + "\u201D saved in this browser");
     }
 
     function onEditorChange() {
@@ -436,13 +317,9 @@ var scriptManager = (function() {
         if (id !== current.id) {
             if (!canLeaveCurrent())
                 return;
-            requireDownload(function() {
-                show((id !== GUIDE.id && scriptStore.get(id)) || GUIDE);
-                $id("promptcontainer").scrollTop = 0;
-                toast("Opened \u201C" + current.name + "\u201D");
-                closeList();
-            });
-            return;
+            show((id !== GUIDE.id && scriptStore.get(id)) || GUIDE);
+            $id("promptcontainer").scrollTop = 0;
+            toast("Opened \u201C" + current.name + "\u201D");
         }
         closeList();
     }
@@ -458,28 +335,41 @@ var scriptManager = (function() {
 
     /* Import and download */
 
+    // A name that every system accepts, without the extension.
+    function fileName(name) {
+        var letters = Array.from(name.replace(/[\\\/:*?"<>|\x00-\x1f\x7f]/g, "_").replace(/^[.\s]+|[.\s]+$/g, "")),
+            encoder = new TextEncoder();
+        while (encoder.encode(letters.join("")).length > 200)
+            letters.pop();
+        return letters.join("").trim() || "Untitled";
+    }
+
     function download(id) {
+        if (id === current.id)
+            save();
         // Use what's on screen for the open script, even if it could not be saved.
         var isCurrent = id === current.id,
             script = isCurrent ? current : scriptStore.get(id);
         if (!script || script.guide || !editor)
             return;
-        var html = scriptFiles.toHTML(script.name, isCurrent ? editor.getContent() : script.data || ""),
+        var html = '<!DOCTYPE html>\n<html>\n<head>\n<meta charset="utf-8">\n<title>' + scriptEditor.escapeHTML(script.name) +
+                "</title>\n</head>\n<body>\n" + (isCurrent ? editor.getContent() : script.data) + "\n</body>\n</html>\n",
             link = document.createElement("a"),
             url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
         link.href = url;
-        link.download = scriptFiles.fileName(script.name) + ".html";
+        link.download = fileName(script.name) + ".html";
         document.body.appendChild(link);
         link.click();
         link.remove();
         setTimeout(function() {
             URL.revokeObjectURL(url);
         }, 10000);
-        // What's stored is older than the file if saving failed.
+        // If saving failed, the file has more than what's stored.
         if (!isCurrent || !hasUnsavedChanges())
-            scriptFiles.markDownloaded(script);
+            scriptStore.setDownloaded(script);
         if (isCurrent && !saveFailed && !hasUnsavedChanges())
             showSavedStatus();
+        renderList();
         toast("Downloaded \u201C" + script.name + "\u201D");
     }
 
@@ -566,7 +456,6 @@ var scriptManager = (function() {
             input.value = ""; // Allows importing the same file again.
             renderList();
             if (imported.length) {
-                copyToFolder();
                 open(imported[imported.length - 1].id);
                 toast(imported.length === 1 ? "Imported \u201C" + imported[0].name + "\u201D" : "Imported " + imported.length + " scripts");
             }
@@ -601,8 +490,10 @@ var scriptManager = (function() {
                 if (created) {
                     show(created);
                     closeList();
-                    copyToFolder();
                     toast("Created \u201C" + name + "\u201D. It saves as you type.");
+                    // Asks the browser not to clear the scripts when the disk is full.
+                    if (navigator.storage && navigator.storage.persist)
+                        navigator.storage.persist().catch(function() {});
                     editor.focus();
                 }
             } else {
@@ -617,7 +508,6 @@ var scriptManager = (function() {
                     updateBar();
                 }
                 renderList();
-                copyToFolder();
                 toast("Renamed to \u201C" + name + "\u201D");
             }
             return false;
@@ -630,7 +520,6 @@ var scriptManager = (function() {
     function openDeleteDialog(script) {
         var dialog = $id("deleteDialog");
         $id("deleteDialogName").textContent = script.name;
-        $id("deleteDialogFiles").hidden = !scriptFiles.everCopied(script);
         $id("deleteDialogConfirm").onclick = function() {
             dialog.close();
             var scripts = scriptStore.list(),
@@ -649,6 +538,31 @@ var scriptManager = (function() {
             else
                 renderList();
             toast("Deleted \u201C" + script.name + "\u201D");
+        };
+        dialog.showModal();
+    }
+
+    // Closing the tab keeps the scripts, but they'd go with the browser's data. Browsers
+    // only show a text of their own when closing, so explain it to those who stay.
+    function openReminder() {
+        var dialog = $id("reminderDialog"),
+            scripts = scriptStore.listNotDownloaded(),
+            list = $id("reminderList");
+        if (!scripts.length || document.querySelector("dialog[open]"))
+            return;
+        list.textContent = "";
+        scripts.forEach(function(script) {
+            var item = document.createElement("li");
+            item.textContent = script.name;
+            list.appendChild(item);
+        });
+        $id("reminderDownload").textContent = scripts.length === 1 ? "Download it" : "Download all " + scripts.length;
+        $id("reminderDownload").onclick = function() {
+            dialog.close();
+            // Browsers drop downloads that start at the same time.
+            scripts.forEach(function(script, index) {
+                setTimeout(download, index * 400, script.id);
+            });
         };
         dialog.showModal();
     }
@@ -678,7 +592,8 @@ var scriptManager = (function() {
         name.textContent = script.name;
         detail.className = "script-detail";
         detail.textContent = (isCurrent ? "Open now" : "") + (isCurrent && (script.guide || script.modified) ? " \u00B7 " : "") +
-            (script.guide ? "Built-in guide" : script.modified ? "Saved " + formatTime(script.modified) : "");
+            (script.guide ? "Built-in guide" : script.modified ? "Saved " + formatTime(script.modified) : "") +
+            (!script.guide && script.data && !scriptStore.isDownloaded(script) ? " \u00B7 Not downloaded" : "");
         openButton.appendChild(name);
         openButton.appendChild(detail);
         openButton.onclick = function() {
@@ -717,7 +632,6 @@ var scriptManager = (function() {
 
     function openList() {
         renderList();
-        showCopyInfo();
         $id("scriptPanel").classList.add("open");
         $id("toggleScripts").setAttribute("aria-expanded", "true");
         $id("closeScripts").focus();
@@ -732,13 +646,6 @@ var scriptManager = (function() {
 
     // Another tab of this site changed the stored scripts.
     function onStorage(event) {
-        if (event.key === scriptFiles.FOLDER_KEY && editor && !abandoned) {
-            scriptFiles.load().then(function() {
-                showCopyInfo();
-                showSavedStatus();
-            });
-            return;
-        }
         if (event.key !== scriptStore.KEY || !editor || abandoned)
             return;
         var stored = scriptStore.get(current.id);
@@ -765,17 +672,12 @@ var scriptManager = (function() {
             closeList();
             $id("toggleScripts").focus();
         };
-        $id("newScript").onclick = $id("newScriptFromList").onclick = newScript;
-        $id("changeFolder").onclick = function() {
-            if (editor)
-                openCopyDialog(function() {}, true);
+        $id("newScript").onclick = $id("newScriptFromList").onclick = function() {
+            openNameDialog("new");
         };
         $id("importScripts").onclick = function() {
-            if (!editor)
-                return;
-            requireCopies(function() {
+            if (editor)
                 $id("importInput").click();
-            }, true);
         };
         $id("importInput").onchange = importFiles;
         $id("saveScript").onclick = saveNow;
@@ -811,18 +713,19 @@ var scriptManager = (function() {
         });
         window.addEventListener("pagehide", save);
         window.addEventListener("beforeunload", function(event) {
-            // Also stay until the last copy is made.
-            if (!save() || !current.guide && !abandoned && current.data && !scriptFiles.hasCopy(current)) {
-                event.preventDefault();
-                event.returnValue = "";
-            }
+            var saved = save();
+            if (abandoned || saved && !scriptStore.listNotDownloaded().length)
+                return;
+            event.preventDefault();
+            event.returnValue = "";
+            // Only gets to run if the user stays.
+            setTimeout(openReminder, 300);
         });
         renderList();
     }
 
     // Called when the text editor is ready: go back to the last open script.
-    async function start(readyEditor) {
-        await scriptFiles.load();
+    function start(readyEditor) {
         editor = readyEditor;
         var last = scriptStore.getLast(),
             scripts = scriptStore.list(),
@@ -833,9 +736,6 @@ var scriptManager = (function() {
         show(script || GUIDE);
         if (script)
             toast("Reopened \u201C" + script.name + "\u201D");
-        showCopyInfo();
-        if (scripts.length)
-            requireCopies(copyToFolder, false);
     }
 
     return {
@@ -845,14 +745,6 @@ var scriptManager = (function() {
         saveNow: saveNow,
         onEditorChange: onEditorChange,
         closeList: closeList,
-        // Nothing gets prompted that only exists in this browser. Later changes can wait.
-        beforePrompting: function(then) {
-            save();
-            if (current.guide || scriptFiles.everCopied(current))
-                then();
-            else
-                requireDownload(then);
-        },
         openGuide: function() {
             open(GUIDE.id);
         },

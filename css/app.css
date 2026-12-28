@@ -559,19 +559,11 @@ dialog a {
 	margin-top: 18px;
 }
 
-#copyDialogSteps ol {
-	margin: 0 0 10px;
+#reminderList {
+	max-height: 30vh;
 	padding-left: 22px;
-}
-
-#copyDialogSteps li {
-	margin-bottom: 4px;
-}
-
-dialog .alternative {
-	margin: 14px 0 0;
-	font-size: 13px;
-	color: var(--muted);
+	overflow-y: auto;
+	font-weight: 600;
 }
 
 #deleteStyle {
