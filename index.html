@@ -37,28 +37,28 @@
 	<link rel="stylesheet" href="css/prompt.css">
 	<link rel="stylesheet" href="css/teleprompter-themes.css">
 	<link rel="stylesheet" href="css/mobilehide.css">
-	<script src="ckeditor/ckeditor.js"></script>
-	<!--<script src="tinymce/tinymce.min.js"></script>-->
 </head>
 <body>
-	<div id="wrapper" class="toggled hidden-xs">
-		<!-- Sidebar -->
-		<div id="sidebar-wrapper">
-			<ul class="sidebar-nav" id="scripts">
-			</ul>
-				<!--<ul class="sidebar-nav" id="images">
-					<li class="sidebar-brand">Images</li>
-				</ul>-->
+	<!-- Script list -->
+	<nav id="scriptPanel" aria-label="Scripts">
+		<div class="script-panel-header">
+			<h2>Scripts</h2>
+			<button type="button" id="closeScripts" class="script-action glyphicon glyphicon-remove" title="Close" aria-label="Close script list"></button>
 		</div>
-	</div>
+		<p class="script-panel-note">Kept in this browser only. Download the ones you can't afford to lose.</p>
+		<div class="script-panel-buttons">
+			<button type="button" id="newScriptFromList" class="btn btn-primary btn-sm">New script</button>
+			<button type="button" id="importScripts" class="btn btn-default btn-sm">Import files</button>
+			<input type="file" id="importInput" accept=".txt,.text,.html,.htm" multiple hidden>
+		</div>
+		<ul id="scriptList"></ul>
+	</nav>
+	<div id="scriptToast" role="status"></div>
 	<form>
 		<!-- Header -->
 		<header class="navbar navbar-static-top bs-docs-nav" id="top" role="banner">
 			<div class="container">
 				<div class='row'>
-					<ul class="nav navbar-nav navbar-left hidden-xs" style="padding-right:20px;">
-						<li><a id="menu-toggle" href="#menu-toggle"><img style="width:26px;" src="fonts/noto-emoji-master/emoji_u1f4be.svg"></a></li>
-					</ul>
 					<div class="navbar-header">
 						<a class="external navbar-brand" href="https://imaginary.tech/teleprompter/" target="_blank"><img src="img/logo.png" alt="Teleprompter" ></a>
 					</div>
@@ -182,78 +182,92 @@
 			</div>
 		</div>
 		<div id="editorcontainer">
-			<div id="toolbar"></div>
-			<div id="promptcontainer">
-				<article id="prompt" contenteditable="true">
-					<h3>Welcome to Imaginary Teleprompter!</h3>
-					<p>Are you ready to tell a story?</p>
-					<br>
-					<p>"Teleprompter" is the most complete, free software, professional teleprompter for anyone to use. Click on "Prompt It!" whenever you're ready and control the speed with the arrow keys.</p>
-					<br>
-					<h3>Here are some of our features:</h3>
-					<ol>
-					<li>Control the speed and text-size with the 'Up' and 'Down' arrow keys, the 'W' and 'S' keys or the mouse wheel. You may press 'Spacebar' to pause at anytime.</li>
-					<li>Move half a screen backwards or forwards by pressing the 'PageUp' and 'PageDown' keys.</li>
-					<li>Dynamically change the font-size by pressing 'Left' and 'Right' or the 'A' and 'D' keys.</li>
-					<li>Flip modes allow <em>mirroring</em> the prompter in every possible way.</li>
-					<li>You can use one or two instances. Mirror one, monitor on the other one.</li>
-					<li><a id="5" name="5">Set almost any key as a <em>marker</em> and instantly jump to any part of the script. Try pressing '5' now!</a></li>
-					<li>Different focus areas allow you to easily use Teleprompter with a webcam, a tablet, or professional teleprompter equipment.</li>
-					<li>Time your segments with the built in <em>timer</em>. Press 'Backspace' to reset the timer.</li>
-					<li><a name data-cke-saved-name>You can also set nameless <em>markers</em> and move accross them using the Home and End buttons.</a></li>
-					<li>Tweak the <em>Speed</em>, <em>Acceleration Curve</em> and <em>Font Size</em> settings to fit your hosts' needs.</li>
-					<li>Press 'F11' to enter and leave fullscreen.
-					You may fullscreen the text editor for greater concentration.</li>
-					<li>The Rich Text Editor, derived from the highly customizable CKeditor, gives unlimited possibilities on what you can prompt.</li>
-					<ul>
-					<!--
-					 <li>Add emoticons to indicate feelings and expressions to your hosts.
-					</li>
-					-->
-					<li>
-					You may generate and display mathematical equations using the integrated CodeCogs equation editor.<br>
-					<table border="1" cellpadding="1" cellspacing="1">
-					<tbody>
-					<tr>
-					<td>&nbsp;</td>
-					<td><img alt="\bg_white \huge \sum_{heta+\Pi }^{80} sin(heta)" src="https://latex.codecogs.com/gif.latex?%5Cdpi%7B300%7D%20%5Cbg_white%20%5Chuge%20%5Csum_%7B%5CTheta&amp;plus;%5CPi%20%7D%5E%7B80%7D%20sin%28%5CTheta%29" /></td>
-					<td>&nbsp;</td>
-					</tr>
-					</tbody>
-					</table>
-					</li>
-					<li>Insert images from the web or copy and paste them into the prompter.
-					<img alt="Picture: Arecibo Sky" src="img/arecibo-sky.jpg">
-					</li>
-					 </ul>
-					<li>There are various <em>Prompter Styles</em> to choose from. You may also create your own.</li>
-					<!-- <li>Download our mobile app, <em>Teleprompter X</em>, to remote control Teleprompter instalations.</li> -->
-					<li>Run the "External prompter" on a second screen, add new contents into the editor, then "Update" your prompter in realtime without having to halt your script.</li>
-					<li>Teleprompter works across screens with different resolutions and aspect ratios.</li>
-					<li>Using calculus and relative measurement units, Teleprompter is built to age gracefully. Speed and contents remain consistent from your smallest screen up to 4k devices and beyond.</li>
-					<li>Animations are hardware accelerated for a smooth scroll. A quad-core computer with dedicated graphics and, at least, 2GB RAM is recommended for optimal results.</li>
-					<li>Teleprompter doesn't stretch a lower quality copy of your prompt for monitoring, instead it renders each instance individually at the highest quality possible. You should lower your resolution to increase performance on lower end machines.</li>
-					<li>Text can be pasted from other word processors such as Libre Office Writer&trade; and Microsoft Word&reg;.</li>
-					<li>All data is managed locally. We retain no user data.</li>
-					<li>Use the standalone installation for greater performance and automatic fullscreen prompting.</li>
-					<li>The standalone version comes for Linux, OS X, Microsoft Windows and Free BSD.</li>
-					<li>Close prompts and return to the editor by pressing 'ESC'.</li>
-					</ol>
-					<hr>
-					<h4>How to use anchor shortcuts:</h4>
-					<ol>
-					<li>Select a keyword or line you want to jump to on your text in the editor.</li>
-					<li>Click on the <strong>Flag Icon</strong> on the editor's tool bar.</li>
-					<li>A box named "Anchor Properties" should have appeared. Type any single key of your choice and click 'Ok'.<br>Note preassigned keys, such as WASD and Spacebar will be ignored.</li>
-					<li>Repeat as many times as you wish.</li>
-					<li>When prompting, press on the shortcut key to jump into the desired location.</li>
-					</ol>
-					<p>###</p>
-				</article>
+			<div id="editorbar">
+				<div id="scriptbar">
+					<button type="button" id="toggleScripts" class="btn btn-default btn-sm" aria-expanded="false" aria-controls="scriptPanel"><span class="glyphicon glyphicon-folder-open" aria-hidden="true"></span> Scripts</button>
+					<button type="button" id="newScript" class="btn btn-default btn-sm"><span class="glyphicon glyphicon-plus" aria-hidden="true"></span> New</button>
+					<div id="scriptInfo">
+						<strong id="scriptTitle">Loading&hellip;</strong>
+						<span id="scriptStatus" class="status-guide" role="status"><span class="status-dot" aria-hidden="true"></span><span id="scriptStatusText"></span></span>
+					</div>
+					<span id="scriptWords"></span>
+					<button type="button" id="saveScript" class="btn btn-default btn-sm" title="Scripts save as you type. Ctrl+S saves right away." disabled><span class="glyphicon glyphicon-floppy-disk" aria-hidden="true"></span> Save</button>
+					<button type="button" id="downloadScript" class="btn btn-default btn-sm" title="Download a copy to your computer" disabled><span class="glyphicon glyphicon-download-alt" aria-hidden="true"></span> Download</button>
+				</div>
+				<div id="toolbar"></div>
 			</div>
-			<div id="statusbar"></div>
+			<div id="promptcontainer">
+				<article id="prompt"></article>
+			</div>
 		</div>
 	</form>
+	<!-- Built-in guide, shown as the "Instructions" script. -->
+	<template id="guideContent">
+		<h3>Welcome to Imaginary Teleprompter!</h3>
+		<p>Are you ready to tell a story?</p>
+		<br>
+		<p>"Teleprompter" is the most complete, free software, professional teleprompter for anyone to use. Click on "Prompt It!" whenever you're ready and control the speed with the arrow keys.</p>
+		<br>
+		<h3>Here are some of our features:</h3>
+		<ol>
+		<li>Control the speed and text-size with the 'Up' and 'Down' arrow keys, the 'W' and 'S' keys or the mouse wheel. You may press 'Spacebar' to pause at anytime.</li>
+		<li>Move half a screen backwards or forwards by pressing the 'PageUp' and 'PageDown' keys.</li>
+		<li>Dynamically change the font-size by pressing 'Left' and 'Right' or the 'A' and 'D' keys.</li>
+		<li>Flip modes allow <em>mirroring</em> the prompter in every possible way.</li>
+		<li>You can use one or two instances. Mirror one, monitor on the other one.</li>
+		<li><a class="marker" id="5" name="5">Set almost any key as a <em>marker</em> and instantly jump to any part of the script. Try pressing '5' now!</a></li>
+		<li>Different focus areas allow you to easily use Teleprompter with a webcam, a tablet, or professional teleprompter equipment.</li>
+		<li>Time your segments with the built in <em>timer</em>. Press 'Backspace' to reset the timer.</li>
+		<li><a class="marker">You can also set nameless <em>markers</em> and move across them using the Home and End buttons.</a></li>
+		<li>Tweak the <em>Speed</em>, <em>Acceleration Curve</em> and <em>Font Size</em> settings to fit your hosts' needs.</li>
+		<li>Press 'F11' to enter and leave fullscreen.
+		You may fullscreen the text editor for greater concentration.</li>
+		<li>The rich text editor, built on TinyMCE, gives unlimited possibilities on what you can prompt.</li>
+		<ul>
+		<!--
+		 <li>Add emoticons to indicate feelings and expressions to your hosts.
+		</li>
+		-->
+		<li>
+		You may write mathematical equations in LaTeX with the equation button (&Sigma;). Double-click an equation to change it.<br>
+		<table border="1" cellpadding="1" cellspacing="1">
+		<tbody>
+		<tr>
+		<td>&nbsp;</td>
+		<td><span class="equation" contenteditable="false" data-latex="\sum_{\Theta+\Pi}^{80} \sin(\Theta)"><math xmlns="http://www.w3.org/1998/Math/MathML" display="block"><mrow><munderover><mo>∑</mo><mrow><mi mathvariant="normal">Θ</mi><mo>+</mo><mi mathvariant="normal">Π</mi></mrow><mn>80</mn></munderover><mi>sin</mi><mo>⁡</mo><mo stretchy="false">(</mo><mi mathvariant="normal">Θ</mi><mo stretchy="false">)</mo></mrow></math></span></td>
+		<td>&nbsp;</td>
+		</tr>
+		</tbody>
+		</table>
+		</li>
+		<li>Insert images from the web or copy and paste them into the prompter.
+		<img alt="Picture: Arecibo Sky" src="img/arecibo-sky.jpg">
+		</li>
+		 </ul>
+		<li>There are various <em>Prompter Styles</em> to choose from. You may also create your own.</li>
+		<!-- <li>Download our mobile app, <em>Teleprompter X</em>, to remote control Teleprompter instalations.</li> -->
+		<li>Run the "External prompter" on a second screen, add new contents into the editor, then "Update" your prompter in realtime without having to halt your script.</li>
+		<li>Teleprompter works across screens with different resolutions and aspect ratios.</li>
+		<li>Using calculus and relative measurement units, Teleprompter is built to age gracefully. Speed and contents remain consistent from your smallest screen up to 4k devices and beyond.</li>
+		<li>Animations are hardware accelerated for a smooth scroll. A quad-core computer with dedicated graphics and, at least, 2GB RAM is recommended for optimal results.</li>
+		<li>Teleprompter doesn't stretch a lower quality copy of your prompt for monitoring, instead it renders each instance individually at the highest quality possible. You should lower your resolution to increase performance on lower end machines.</li>
+		<li>Text can be pasted from other word processors such as Libre Office Writer&trade; and Microsoft Word&reg;.</li>
+		<li>Your scripts save as you type, and the bar above the editor tells you when. They're kept in this browser only, so download the important ones.</li>
+		<li>Use the standalone installation for greater performance and automatic fullscreen prompting.</li>
+		<li>The standalone version comes for Linux, OS X, Microsoft Windows and Free BSD.</li>
+		<li>Close prompts and return to the editor by pressing 'ESC'.</li>
+		</ol>
+		<hr>
+		<h4>How to use markers:</h4>
+		<ol>
+		<li>Select a keyword or line you want to jump to in your script.</li>
+		<li>Click on the <strong>flag icon</strong> on the editor's toolbar.</li>
+		<li>Type any single key of your choice and click "Add marker".<br>Keys the prompter already uses, such as WASD and Spacebar, can't be chosen.</li>
+		<li>Repeat as many times as you wish.</li>
+		<li>When prompting, press the key to jump to that place.</li>
+		</ol>
+		<p>###</p>
+	</template>
 	<!-- Footer -->
 	<footer id="footer" class="bs-docs-footer" role="contentinfo">
 		<div class="container">
@@ -269,7 +283,7 @@
 				<li>&middot;</li>
 				<li><a id="credits-link" href="#">Full Credits</a></li>
 				<li>&middot;</li>
-				<li><a class="external" target="_blank" href="https://github.com/ImaginarySense/Teleprompter-Core">Source Code</a></li>
+				<li><a class="external" target="_blank" href="https://github.com/soulforsoup/Modified-Teleprompter">Source Code</a></li>
 				<li>&middot;</li>
 				<li><a class="external" target="_blank" href="https://imaginary.tech/teleprompter/#download">Downloads</a></li>
 				<li>&middot;</li>
@@ -320,74 +334,25 @@
 			</div>
 		</div>
 	</div>
-	<div id="sidebarDeleteElement" class="modalDialog">
-		<div style="width: 50%;">
-			<div class="panel panel-default">
-				<a href="#close" title="Close" class="close">X</a>
-				<div class="panel-heading">
-					<h1>Delete <small>Teleprompter</small></h1>
-				</div>
-				<div class="panel-body">
-					<p class="text-center">Are you sure do you want to delete the script?</p>
-				</div>
-				<div class="panel-footer">
-					<ul class="pager" style="margin:0;">
-							<li><button type="button" class="btn btn-default" id="cancelSidebarButton">Cancel</button></li>
-							<li><button type="button" class="btn btn-danger" id="deleteSidebarButton">Delete</button></li>
-					</ul>
-				</div>
+	<dialog id="nameDialog" class="script-dialog" aria-labelledby="nameDialogTitle">
+		<form id="nameDialogForm">
+			<h2 id="nameDialogTitle">New script</h2>
+			<label for="scriptName">Title</label>
+			<input type="text" class="form-control" id="scriptName" autocomplete="off" required>
+			<div class="script-dialog-buttons">
+				<button type="button" class="btn btn-default" data-close>Cancel</button>
+				<button type="submit" class="btn btn-primary" id="nameDialogConfirm">Create</button>
 			</div>
+		</form>
+	</dialog>
+	<dialog id="deleteDialog" class="script-dialog" aria-labelledby="deleteDialogTitle">
+		<h2 id="deleteDialogTitle">Delete script?</h2>
+		<p>&ldquo;<strong id="deleteDialogName"></strong>&rdquo; will be deleted from this browser. This can't be undone.</p>
+		<div class="script-dialog-buttons">
+			<button type="button" class="btn btn-default" data-close>Cancel</button>
+			<button type="button" class="btn btn-danger" id="deleteDialogConfirm">Delete</button>
 		</div>
-	</div>
-	<div id="sidebarAddElement" class="modalDialog">
-		<div style="width: 50%;">
-			<div class="panel panel-default">
-				<a href="#close" title="Close" class="close">X</a>
-				<div class="panel-heading">
-					<h1>Scripts <small>Teleprompter</small></h1>
-				</div>
-				<div class="panel-body">
-					<div class="row">
-						<div class="col-md-12">
-							<form class="form-horizontal">
-								<div class="form-group">
-									<label for="inputName" class="col-sm-2 control-label">Title</label>
-									<div class="col-sm-10">
-										<input type="text" class="form-control" id="inputName" placeholder="Title" pattern="/([ -z])+/g" required>
-									</div>
-								</div>
-								<div class="form-group hidden">
-									<label for="inputID" class="col-sm-2 control-label">ID</label>
-									<div class="col-sm-10">
-										<input type="text" class="form-control" id="inputID" placeholder="title" disabled>
-									</div>
-								</div>
-								<!-- Remove hidden class to use these debugging fields. -->
-								<div class="form-group hidden">
-									<div class="col-sm-offset-2 col-sm-10">
-										<div class="checkbox">
-											<label>
-												<input type="checkbox" checked> Deletable
-											</label>
-											<label>
-												<input type="checkbox" checked> Editable
-											</label>
-										</div>
-									</div>
-								</div>
-								<div class="panel-footer">
-									<ul class="pager" style="margin:0;">
-										<li><input type="submit" class="btn btn-default" id="addScriptSidebarButton" value="Add Script"></li>
-										<li><button class="btn btn-danger" id="cancelSidebarButton2">Cancel</button></li>
-									</ul>
-								</div>
-							</form>
-						</div>
-					</div>
-				</div>
-			</div>
-		</div>
-	</div>
+	</dialog>
 	<!-- ColorPicker modal dialog -->
 	<div id="openCustomStyles" class="modalDialog">
 		<div style="width: 84%;">
@@ -470,7 +435,10 @@
 </body>
 <script src="js/jquery.min.js"></script>
 <script src="js/data.manager.js"></script>
-<script src="js/sidebar.js"></script>
+<script src="tinymce/tinymce.min.js"></script>
+<script src="katex/katex.min.js"></script>
+<script src="js/script.editor.js"></script>
+<script src="js/script.manager.js"></script>
 <script src="js/teleprompter-themes.js"></script>
 <script src="js/editor.js"></script>
 <script src="js/bootstrap.min.js"></script>
@@ -481,84 +449,6 @@
 if (inElectron()){
 	var {ipcMain} = require('electron');
 	var {shell} = require('electron');
-}
-if (typeof CKEDITOR!=="undefined") {
-			 // Turn off automatic editor creation first.
-			 CKEDITOR.disableAutoInline = true;
-			 // Create editor
-			 CKEDITOR.inline( 'prompt', {
-				  // To enable source code editing in a dialog window, inline editors require the "sourcedialog" plugin.
-				  extraPlugins: 'uploadimage,image2,sharedspace,sourcedialog',
-				  removePlugins: 'floatingspace,maximize,resize',
-				  sharedSpaces: {
-				  	top: 'toolbar',
-				  	bottom: 'statusbar'
-				  },
-				  toolbarGroups: [
-				  { name: 'document',    groups: [ 'document', 'print', 'mode', 'tools' ] },
-				  { name: 'clipboard',   groups: [ 'clipboard', 'undo' ] },
-				  { name: 'editing',     groups: [ 'find', 'selection' ] },
-				  { name: 'insert' },
-				  { name: 'others' },
-				  { name: 'colors' },
-				  { name: 'about' },
-				  '/',
-				  { name: 'links' },
-				  { name: 'basicstyles', groups: [ 'basicstyles', 'cleanup' ] },
-				  { name: 'paragraph',   groups: [ 'list', 'indent', 'blocks', 'align', 'bidi' ] },
-				  { name: 'styles' }
-				  ],
-
-				  // Remove the redundant buttons from toolbar groups defined above.
-				  removeButtons: 'Save,Smiley,ShowBlocks,Unlink,Link,Blockquote,CreateDiv,PageBreak,Language,Styles',/*,Styles,Specialchar*/
-				  // Font sizes
-				  fontSize_sizes: '0.7 em/0.7em;0.8 em/0.8em;0.9 em/0,9em;1.0 em/1em;1.1 em/1.1em;1.2 em/1.2em;1.3 em/1.3em;1.4 em/1.4em;1.5 em/1.5em;1.6 em/1.6em;1.7 em/1.7em;1.8 em/1.8em;1.9 em/1.9em;2.0 em/2em;2.1 em/2.1em;2.2 em/2.2em;2.3 em/2.3em;2.4 em/2.4em;2.5 em/2.5em;2.6 em/2.6em;2.7 em/2.7em;2.8 em/2.8em;2.9 em/2.9em;3.0 em/3em',
-				  // Font sizes
-				  line_height: '1 em/1em;1.1 em/1.1em;1.2 em/1.2em;1.3 em/1.3em;1.4 em/1.4em;1.5 em/1.5em;1.6 em/1.6em;1.7 em/1.7em;1.8 em/1.8em;1.9 em/1.9em;2.0 em/2.0em',
-				  // Quick tables
-				  qtRows: 10, // Count of rows
-				  qtColumns: 10, // Count of columns
-				  qtBorder: '0', // Border of inserted table
-				  qtWidth: '100%', // Width of inserted table
-				  qtCellPadding: '0', // Cell padding table
-				  qtCellSpacing: '0', // Cell spacing table
-				});
-
-CKEDITOR.on( 'dialogDefinition', function( ev ) {
-	var dialogName = ev.data.name;
-	var dialogDefinition = ev.data.definition;
-	console.log(dialogName);
-	if ( dialogName == 'table' ) {
-		var info = dialogDefinition.getContents( 'info' );
-		console.log(info);      
-		info.get( 'txtWidth' )[ 'default' ] = '100%';
-		info.get( 'txtBorder' )[ 'default' ] = '0';
-		info.get( 'txtRows' )[ 'default' ] = '1';
-		info.get( 'txtCols' )[ 'default' ] = '3';
-		info.get( 'txtCellSpace' )[ 'default' ] = '0';
-		info.get( 'txtCellPad' )[ 'default' ] = '0';
-	}
-	if ( dialogName == 'iframe' ) {
-		var info = dialogDefinition.getContents( 'info' );
-		console.log(info);
-		info.get( 'width' )[ 'default' ] = '100%';
-		info.get( 'height' )[ 'default' ] = '50%';
-	}
-	if ( dialogName == 'flash' ) {
-		var info = dialogDefinition.getContents( 'info' );
-		console.log(info);
-		info.get( 'width' )[ 'default' ] = '100%';
-		info.get( 'height' )[ 'default' ] = '50%';
-		info.get( 'hSpace' )[ 'default' ] = '0';
-		info.get( 'vSpace' )[ 'default' ] = '0';
-	}
-	if ( dialogName == 'image2' ) {
-		var info = dialogDefinition.getContents( 'info' );
-		console.log(info);  
-		info.get( 'width' )[ 'default' ] = '100%';
-		info.get( 'height' )[ 'default' ] = 'auto';
-	}
-});
 }
 </script>
 </html>

@@ -57,8 +57,13 @@ var dataManager = {
 		    sessionStorage.removeItem(key);
     },
     clearAll: function () {
-    	sessionStorage.clear();
-    	localStorage.clear();
+    	// Other apps hosted on the same domain share this storage, so only remove our own data.
+    	[sessionStorage, localStorage].forEach(function(storage) {
+    		Object.keys(storage).forEach(function(key) {
+    			if (key.indexOf("IFTeleprompter") === 0)
+    				storage.removeItem(key);
+    		});
+    	});
     }
 };
 

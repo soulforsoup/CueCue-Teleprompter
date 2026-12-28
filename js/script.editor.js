@@ -1,0 +1,362 @@
+/*
+	Imaginary Teleprompter
+	Copyright (C) 2015 Imaginary Sense Inc. and contributors
+
+	This file is part of Imaginary Teleprompter, free software under the
+	GNU General Public License, version 3 or (at your option) any later version.
+	See the LICENSE file for details.
+*/
+
+// Rich text editor (TinyMCE) set-up. Everything that knows about TinyMCE lives here.
+var scriptEditor = (function() {
+    'use strict';
+
+    // Keys the prompter already uses, which therefore can't be marker shortcuts.
+    var RESERVED_KEYS = ['w', 'a', 's', 'd', '.', ' '];
+
+    function escapeHTML(text) {
+        return String(text).replace(/[&<>"']/g, function(c) {
+            return '&#' + c.charCodeAt(0) + ';';
+        });
+    }
+
+    // Scripts written with the previous editor (CKEditor 4) were stored with its
+    // internal wrappers and attributes. Turn those back into plain HTML.
+    function cleanLegacyHTML(html) {
+        if (!html || !/cke|<a\b/i.test(html))
+            return html || "";
+        var body = new DOMParser().parseFromString(html, "text/html").body;
+        // Placeholders that stand for a real element, such as anchors.
+        body.querySelectorAll("[data-cke-realelement]").forEach(function(el) {
+            var holder = document.createElement("template");
+            try {
+                holder.innerHTML = decodeURIComponent(el.getAttribute("data-cke-realelement"));
+            } catch (err) {}
+            el.replaceWith(holder.content);
+        });
+        body.querySelectorAll(".cke_widget_drag_handler_container, .cke_image_resizer, [data-cke-bogus], [data-cke-temp], [data-cke-hidden-sel]").forEach(function(el) {
+            el.remove();
+        });
+        body.querySelectorAll(".cke_widget_wrapper, .cke_image_resizer_wrapper").forEach(function(el) {
+            el.replaceWith.apply(el, Array.from(el.childNodes));
+        });
+        body.querySelectorAll("*").forEach(function(el) {
+            var hadCKE = false;
+            Array.from(el.attributes).forEach(function(attr) {
+                if (attr.name.indexOf("data-cke") === 0) {
+                    hadCKE = true;
+                    el.removeAttribute(attr.name);
+                }
+            });
+            Array.from(el.classList).forEach(function(name) {
+                if (name.indexOf("cke_") === 0) {
+                    hadCKE = true;
+                    el.classList.remove(name);
+                }
+            });
+            if (hadCKE)
+                el.removeAttribute("contenteditable");
+            if (el.getAttribute("class") === "")
+                el.removeAttribute("class");
+            // Anchors are now called markers.
+            if (el.tagName === "A" && !el.hasAttribute("href")) {
+                if (!el.id && el.getAttribute("name"))
+                    el.id = el.getAttribute("name");
+                el.classList.add("marker");
+            }
+        });
+        return body.innerHTML;
+    }
+
+    // LaTeX to MathML, which browsers display natively. Nothing is sent to a server.
+    function renderEquation(latex, ownLine) {
+        var holder = document.createElement("div");
+        holder.innerHTML = katex.renderToString(latex, {
+            output: "mathml",
+            displayMode: ownLine,
+            throwOnError: true
+        });
+        holder.querySelectorAll("annotation").forEach(function(el) {
+            el.remove();
+        });
+        // Only needed next to an annotation.
+        holder.querySelectorAll("semantics").forEach(function(el) {
+            el.replaceWith.apply(el, Array.from(el.childNodes));
+        });
+        return holder.querySelector("math").outerHTML;
+    }
+
+    function openEquationDialog(editor) {
+        var current = editor.dom.getParent(editor.selection.getNode(), "span.equation"),
+            previewID = "equation-preview";
+
+        function preview(data) {
+            var box = document.getElementById(previewID);
+            if (!box)
+                return false;
+            box.classList.remove("equation-error");
+            if (!data.latex.trim()) {
+                box.textContent = "Your equation will appear here.";
+                return false;
+            }
+            try {
+                box.innerHTML = renderEquation(data.latex, data.ownLine);
+                return true;
+            } catch (err) {
+                box.classList.add("equation-error");
+                box.textContent = err.message.replace(/^KaTeX parse error: /, "");
+                return false;
+            }
+        }
+
+        var initial = {
+            latex: current ? current.getAttribute("data-latex") : "",
+            ownLine: current ? !!current.querySelector("math[display=block]") : false
+        };
+        editor.windowManager.open({
+            title: current ? "Edit equation" : "Insert equation",
+            body: {
+                type: "panel",
+                items: [
+                    { type: "textarea", name: "latex", label: "LaTeX", placeholder: "\\frac{a}{b} + \\sqrt{x^2}" },
+                    { type: "checkbox", name: "ownLine", label: "Show on its own line" },
+                    { type: "htmlpanel", html: '<div id="' + previewID + '" role="status"></div>' }
+                ]
+            },
+            initialData: initial,
+            buttons: [
+                { type: "cancel", text: "Cancel" },
+                { type: "submit", text: current ? "Update" : "Insert", buttonType: "primary" }
+            ],
+            onChange: function(api) {
+                preview(api.getData());
+            },
+            onSubmit: function(api) {
+                var data = api.getData();
+                if (!preview(data))
+                    return;
+                var html = '<span class="equation" contenteditable="false" data-latex="' + escapeHTML(data.latex) + '">' +
+                    renderEquation(data.latex, data.ownLine) + '</span>';
+                api.close();
+                editor.undoManager.transact(function() {
+                    if (current)
+                        editor.dom.setOuterHTML(current, html);
+                    else
+                        editor.insertContent(html + "&nbsp;");
+                });
+                editor.nodeChanged();
+            }
+        });
+        preview(initial);
+    }
+
+    function openMarkerDialog(editor) {
+        var current = editor.dom.getParent(editor.selection.getNode(), "a.marker");
+        if (!current && (editor.selection.isCollapsed() || editor.selection.getSelectedBlocks().length > 1)) {
+            editor.notificationManager.open({
+                text: "First select the words you want to jump to, within one paragraph.",
+                type: "info",
+                timeout: 5000
+            });
+            return;
+        }
+        var buttons = [
+            { type: "cancel", text: "Cancel" },
+            { type: "submit", text: current ? "Update" : "Add marker", buttonType: "primary" }
+        ];
+        if (current)
+            buttons.unshift({ type: "custom", name: "remove", text: "Remove marker" });
+        editor.windowManager.open({
+            title: current ? "Edit marker" : "Add marker",
+            body: {
+                type: "panel",
+                items: [
+                    { type: "input", name: "key", label: "Shortcut key (optional)" },
+                    { type: "htmlpanel", html: "<p>Press this key while prompting to jump here. Without one, you can still reach the marker with Home and End.</p>" }
+                ]
+            },
+            initialData: { key: current ? current.id : "" },
+            buttons: buttons,
+            onAction: function(api, details) {
+                if (details.name !== "remove")
+                    return;
+                api.close();
+                editor.undoManager.transact(function() {
+                    editor.dom.remove(current, true);
+                });
+            },
+            onSubmit: function(api) {
+                var key = api.getData().key.trim().toLowerCase();
+                if (key.length > 1 || RESERVED_KEYS.indexOf(key) !== -1) {
+                    editor.windowManager.alert(key.length > 1 ?
+                        "The shortcut must be a single key." :
+                        "The prompter already uses that key. Please choose another one.");
+                    return;
+                }
+                api.close();
+                editor.undoManager.transact(function() {
+                    // A key can only lead to one place.
+                    if (key)
+                        editor.dom.select("a.marker").forEach(function(el) {
+                            if (el.id === key)
+                                editor.dom.setAttribs(el, { id: null, name: null });
+                        });
+                    if (current)
+                        editor.dom.setAttribs(current, { id: key || null, name: key || null });
+                    else
+                        editor.selection.setContent('<a class="marker"' +
+                            (key ? ' id="' + escapeHTML(key) + '" name="' + escapeHTML(key) + '"' : "") + ">" +
+                            editor.selection.getContent() + "</a>");
+                });
+            }
+        });
+    }
+
+    function changeCase(editor, convert) {
+        if (editor.selection.isCollapsed())
+            return;
+        var holder = document.createElement("template");
+        holder.innerHTML = editor.selection.getContent();
+        var walker = document.createTreeWalker(holder.content, NodeFilter.SHOW_TEXT);
+        while (walker.nextNode())
+            if (!walker.currentNode.parentNode.closest || !walker.currentNode.parentNode.closest("math"))
+                walker.currentNode.nodeValue = convert(walker.currentNode.nodeValue);
+        editor.undoManager.transact(function() {
+            editor.selection.setContent(holder.innerHTML);
+        });
+    }
+
+    function pickImage(callback) {
+        var input = document.createElement("input");
+        input.type = "file";
+        input.accept = "image/*";
+        input.onchange = function() {
+            var file = input.files[0];
+            if (!file)
+                return;
+            var reader = new FileReader();
+            reader.onload = function() {
+                callback(reader.result, { alt: file.name });
+            };
+            reader.readAsDataURL(file);
+        };
+        input.click();
+    }
+
+    function ems(from, to) {
+        var list = [];
+        for (var i = from; i <= to; i++)
+            list.push((i / 10) + "em");
+        return list.join(" ");
+    }
+
+    function create(options) {
+        return tinymce.init({
+            selector: "#prompt",
+            license_key: "gpl",
+            inline: true,
+            fixed_toolbar_container: "#toolbar",
+            toolbar_persist: true,
+            menubar: false,
+            promotion: false,
+            contextmenu: false, // Keep the browser's own menu, with its spelling suggestions.
+            browser_spellcheck: true,
+            // On phones, one row that scrolls sideways leaves room for the script.
+            toolbar_mode: window.innerWidth < 768 ? "scrolling" : "wrap",
+            plugins: "charmap code directionality image lists media searchreplace table wordcount",
+            toolbar: "undo redo | blocks fontfamily fontsize lineheight | bold italic underline strikethrough superscript subscript lettercase | " +
+                "forecolor backcolor removeformat | alignleft aligncenter alignright alignjustify | bullist numlist outdent indent ltr rtl | " +
+                "marker equation image media table hr charmap | searchreplace code scriptfullscreen",
+            // Relative sizes, so that every prompter shows the script alike.
+            font_size_formats: ems(7, 30),
+            line_height_formats: "1 1.1 1.2 1.3 1.4 1.5 1.6 1.7 1.8 1.9 2",
+            table_default_attributes: { border: "0" },
+            table_default_styles: { width: "100%", "border-collapse": "collapse" },
+            image_dimensions: false,
+            paste_data_images: true,
+            automatic_uploads: false,
+            file_picker_types: "image",
+            file_picker_callback: pickImage,
+            convert_urls: false,
+            entity_encoding: "raw",
+            allow_html_in_named_anchor: true, // Markers wrap the words they jump to.
+            extended_valid_elements: "math[*]", // Equations. Their contents are still sanitized.
+            setup: function(editor) {
+                editor.ui.registry.addIcon("sigma", '<svg width="24" height="24"><path d="M6 4h12v4h-2V6H9.6l4.6 6-4.6 6H16v-2h2v4H6v-1.6L11.2 12 6 5.6z"/></svg>');
+                editor.ui.registry.addIcon("flag", '<svg width="24" height="24"><path d="M6 3h2v1h10l-2.5 4L18 12H8v9H6z"/></svg>');
+                editor.ui.registry.addToggleButton("equation", {
+                    icon: "sigma",
+                    tooltip: "Equation",
+                    onAction: function() { openEquationDialog(editor); },
+                    onSetup: function(api) {
+                        return editor.selection.selectorChangedWithUnbind("span.equation", api.setActive).unbind;
+                    }
+                });
+                editor.ui.registry.addToggleButton("marker", {
+                    icon: "flag",
+                    tooltip: "Marker (jump here while prompting)",
+                    onAction: function() { openMarkerDialog(editor); },
+                    onSetup: function(api) {
+                        return editor.selection.selectorChangedWithUnbind("a.marker", api.setActive).unbind;
+                    }
+                });
+                editor.ui.registry.addMenuButton("lettercase", {
+                    icon: "change-case",
+                    tooltip: "Change case",
+                    fetch: function(callback) {
+                        callback([
+                            { type: "menuitem", text: "UPPERCASE", onAction: function() { changeCase(editor, function(t) { return t.toUpperCase(); }); } },
+                            { type: "menuitem", text: "lowercase", onAction: function() { changeCase(editor, function(t) { return t.toLowerCase(); }); } }
+                        ]);
+                    }
+                });
+                editor.ui.registry.addButton("scriptfullscreen", {
+                    icon: "fullscreen",
+                    tooltip: "Fullscreen (F11)",
+                    onAction: options.toggleFullscreen
+                });
+                // An element that only holds an equation isn't empty, so don't let it be cleaned up.
+                editor.on("PreInit", function() {
+                    editor.schema.getNonEmptyElements().math = {};
+                });
+                editor.on("dblclick", function(event) {
+                    if (!editor.mode.isReadOnly() && editor.dom.getParent(event.target, "span.equation"))
+                        openEquationDialog(editor);
+                });
+                editor.on("focus", function() { options.onFocus(true); });
+                editor.on("blur", function() { options.onFocus(false); });
+                editor.on("keydown", options.onKeyDown);
+                editor.on("input change undo redo", options.onChange);
+            }
+        }).then(function(editors) {
+            if (!editors.length)
+                throw new Error("The text editor could not start.");
+            var editor = editors[0];
+            return {
+                getContent: function() {
+                    return editor.getContent();
+                },
+                // Replaces the whole document. Undo never reaches back into another script.
+                setContent: function(html, readOnly) {
+                    editor.mode.set("design");
+                    editor.setContent(cleanLegacyHTML(html));
+                    editor.undoManager.clear();
+                    editor.undoManager.add();
+                    editor.mode.set(readOnly ? "readonly" : "design");
+                },
+                countWords: function() {
+                    return editor.plugins.wordcount.body.getWordCount();
+                },
+                focus: function() {
+                    editor.focus();
+                }
+            };
+        });
+    }
+
+    return {
+        create: create,
+        escapeHTML: escapeHTML,
+        renderEquation: renderEquation
+    };
+}());

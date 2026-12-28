@@ -1,5 +1,15 @@
 CHANGELOG
 
+Unreleased (Modified-Teleprompter fork)
+> The script bar above the editor now shows which script is open and whether it's saved. Ctrl+S saves right away.
+> The last open script is reopened when the page loads.
+> Fix: Downloading or renaming a script could overwrite another script or undo recent changes.
+> Fix: Failing to save, for example because the browser's storage is full, went unnoticed.
+> Fix: Undo could bring back the contents of the previously open script.
+> Fix: Imported text files lost the end of their name, and their < and & characters.
+> Replaced CKEditor 4.5.7 with TinyMCE 8.12.0. Existing scripts are converted when opened.
+> New equation editor. It works offline, using KaTeX 0.19.4 and MathML instead of CodeCogs.
+
 ver 2.3.0 (x.7.2017)
 > Import and export basic HTML files
 > Performance improvements.

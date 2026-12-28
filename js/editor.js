@@ -53,9 +53,6 @@ var debug = false;
         forceSecondaryDisplay = true;
     }
 
-    //SideBar
-    var sidebar = new SIDEBAR();
-
     // Enums
     var command = Object.freeze({
         "incVelocity": 1,
@@ -142,7 +139,6 @@ var debug = false;
                         window.location = "#devWarning";
                         var agreeButton = document.getElementById("agreeWarningButton");
                         agreeButton.onclick = function(e) {
-                            applyMigration(item);
                             dataManager.setItem("IFTeleprompterVersion",currentVersion);
                             closeModal();
                         };
@@ -151,7 +147,6 @@ var debug = false;
                         agreeButton.focus();
                     } else {
                         //migrate from previous versions 
-                        applyMigration(item);
                         dataManager.setItem("IFTeleprompterVersion",currentVersion);
 
                         //make sure all modal closes after reload the page
@@ -270,124 +265,8 @@ var debug = false;
         return false;
     }
 
-    //Apply migration by versions
-    function applyMigration(version) {
-        switch (version) {
-            // "default" at top for unnacaunted developer versions. I didn't thought this was possible! xD
-            default:
-            // 2.2 or bellow
-            case null:
-            case "0":
-            case "2.2.0":
-                dataManager.getItem("IFTeleprompterSideBar",function(dataToMigrate) {
-                    if (dataToMigrate) {
-                        // Convert Data
-                        dataToMigrate = JSON.parse(dataToMigrate);
-                        if (dataToMigrate.length > 0) {
-                            // Fix to not do more dirty work
-                            dataToMigrate[0]["id"] = sidebar.createIDTag(dataToMigrate[0].name, true);
-                            sidebar.getSaveMode().setItem(sidebar.getDataKey(), JSON.stringify(dataToMigrate));
-                        }
-                        // Continue with rest of the data
-                        for (var i = 1; i < dataToMigrate.length; i++)
-                            if (dataToMigrate[i].hasOwnProperty("name")) {
-                                dataToMigrate[i]["id"] = sidebar.createIDTag(dataToMigrate[i].name);
-                                sidebar.getSaveMode().setItem(sidebar.getDataKey(), JSON.stringify(dataToMigrate));
-                            }
-                    }
-                }, 0, 0);
-            case "2.3.0": // Nothing to do here, issues solved elsewhere.
-            // Next itteration
-            case "2.4.0":
-            break;
-        }
-    }
-
     // Initialize postMessage event listener.
     addEventListener("message", listener, false);
-
-    // Instance Editor
-    if (typeof tinymce !== "undefined") {
-        tinymce.init({
-            selector: "div#prompt",
-            inline: true, // The key to make apps without security loopholes.
-            auto_focus: "prompt", // Focus to show controls..
-            fixed_toolbar_container: "#toolbar",
-            statusbar: true,
-            elementpath: false, // Remove the path bar at the bottom.
-            resize: true, // True means will be vertically resizable.
-            theme: "modern", //dev: We should make a custom theme.
-            skin: "imaginary",
-            editor_css: "css/tinymce.css",
-            plugins: "advlist anchor save charmap code colorpicker contextmenu directionality emoticons fullscreen hr image media lists nonbreaking paste print searchreplace spellchecker table textcolor wordcount imagetools insertdatetime",
-            toolbar: ['anchor | save | undo redo | styleselect | bold italic underline strikethrough | superscript subscript | forecolor backcolor | bullist numlist | alignleft aligncenter alignright | charmap image | searchreplace fullscreen'],
-            contextmenu: "copy cut paste pastetext | anchor | image charmap",
-            menu: {
-                file: {
-                    title: 'File',
-                    items: 'newdocument print'
-                },
-                edit: {
-                    title: 'Edit',
-                    items: 'undo redo | cut copy paste pastetext | selectall'
-                },
-                insert: {
-                    title: 'Insert',
-                    items: 'anchor insertdatetime | image media emoticons | hr charmap'
-                },
-                format: {
-                    title: 'Format',
-                    items: 'bold italic underline strikethrough | superscript subscript | formats | removeformat | ltr rtl'
-                },
-                table: {
-                    title: 'Table',
-                    items: 'inserttable tableprops deletetable | cell row column'
-                },
-                tools: {
-                    title: 'Tools',
-                    items: 'searchreplace spellchecker code'
-                }
-            },
-            directionality: "ltr",
-            setup: function(editor) {
-                // Don't close editor when out of focus.
-                editor.on("blur", function() {
-                    editorFocused = false;
-                    return false;
-                });
-                editor.on("focus", function() {
-                    editorFocused = true;
-                });
-            },
-            style_formats: [{
-                title: 'Paragraph',
-                block: 'p'
-            }, {
-                title: 'Heading 1',
-                block: 'h1'
-            }, {
-                title: 'Heading 2',
-                block: 'h2'
-            }, {
-                title: 'Heading 3',
-                block: 'h3'
-            }, {
-                title: 'Heading 4',
-                block: 'h4'
-            }, ],
-            //image_list: [
-            //  {title: 'My image 1', value: 'http://www.tinymce.com/my1.gif'},
-            //  {title: 'My image 2', value: 'http://www.moxiecode.com/my2.gif'}
-            //],
-            save_enablewhendirty: false,
-            save_onsavecallback: save,
-            nonbreaking_force_tab: true
-        });
-    }
-
-    function save() {
-        if (debug) console.log("Save pressed");
-    }
 
     function inElectron() {
         return navigator.userAgent.indexOf("Electron") != -1;
@@ -417,17 +296,26 @@ var debug = false;
             exitFullscreen.call(document);
     }
 
+    function getFullscreenElement() {
+        return document.fullscreenElement || document.mozFullScreenElement || document.webkitFullscreenElement || document.msFullscreenElement;
+    }
+
+    function onFullscreenChange() {
+        if (!getFullscreenElement())
+            document.body.classList.remove("editor-fullscreen");
+    }
+    document.addEventListener("fullscreenchange", onFullscreenChange);
+    document.addEventListener("webkitfullscreenchange", onFullscreenChange);
+
     function toggleFullscreen() {
-        var fullscreenElement = document.fullscreenElement || document.mozFullScreenElement || document.webkitFullscreenElement || document.msFullscreenElement,
-        elem;
+        var fullscreenElement = getFullscreenElement();
         if (fullscreenElement)
             exitFullscreen();
         else {
             if (promptIt.onclick === submitTeleprompter)
-                elem = document.getElementById("editorcontainer");
-            else
-                elem = document.documentElement;
-            launchIntoFullscreen(elem);
+                // Only the editor stays visible. The whole page goes fullscreen, or menus and dialogs would be left out.
+                document.body.classList.add("editor-fullscreen");
+            launchIntoFullscreen(document.documentElement);
         }
     }
 
@@ -440,6 +328,8 @@ var debug = false;
 
     function togglePromptIt() {
         if (promptIt.onclick === submitTeleprompter) {
+            document.body.classList.remove("editor-fullscreen");
+            scriptManager.closeList();
             // Update button
             promptIt.textContent = "Close It...";
             promptIt.onclick = restoreEditor;
@@ -506,7 +396,7 @@ var debug = false;
 
         // Store data locally for prompter to use
         dataManager.setItem("IFTeleprompterSettings", settings, 1);
-        dataManager.setItem("IFTeleprompterSession", session);
+        dataManager.setItem("IFTeleprompterSession", session, 1);
 
         // Update frame and focus on it.
         //frame.src = "teleprompter.html";
@@ -522,12 +412,7 @@ var debug = false;
         toggleFullscreen();
     }
 
-    function updatePrompterData( override ) {
-        // Get html from editor
-        if (typeof CKEDITOR !== "undefined")
-            htmldata = CKEDITOR.instances.prompt.getData()
-        else if (typeof tinymce !== "undefined")
-            htmldata = tinymce.get("prompt").getContent();
+    function saveSettings( override ) {
         // Define possible values
         var primary, secondary, style, focusArea, speed, acceleration, fontSize, timer, voice;
         // Get form values
@@ -579,13 +464,25 @@ var debug = false;
         else
             voice = false;
         // Merge all settings into one.
-        var settings = '{ "data": {"primary":'+primary+',"secondary":'+secondary+',"prompterStyle":'+style+',"focusMode":'+focusArea+',"speed":'+speed+',"acceleration":'+acceleration+',"fontSize":'+fontSize+',"promptWidth":'+promptWidth+',"timer":'+timer+',"voice":'+voice+'}}',
-        session = '{ "html":"' + encodeURIComponent(htmldata) + '" }';
+        var settings = '{ "data": {"primary":'+primary+',"secondary":'+secondary+',"prompterStyle":'+style+',"focusMode":'+focusArea+',"speed":'+speed+',"acceleration":'+acceleration+',"fontSize":'+fontSize+',"promptWidth":'+promptWidth+',"timer":'+timer+',"voice":'+voice+'}}';
 
         // Store data locally for prompter to use
         dataManager.setItem("IFTeleprompterSettings", settings, 1);
-        // If we use sessionStorage we wont be able to update the contents.
-        dataManager.setItem("IFTeleprompterSession", session, 1);
+    }
+
+    // Hands the settings and the open script to the prompter. Returns false if they don't fit.
+    function sendToPrompter() {
+        scriptManager.save();
+        htmldata = scriptManager.getContent();
+        try {
+            saveSettings();
+            // If we use sessionStorage we wont be able to update the contents.
+            dataManager.setItem("IFTeleprompterSession", '{ "html":"' + encodeURIComponent(htmldata) + '" }', 1);
+        } catch (err) {
+            window.alert("There isn't enough space in this browser's storage to prompt this script. Delete old scripts or large images and try again.");
+            return false;
+        }
+        return true;
     }
 
     function restoreEditor(event) {
@@ -623,7 +520,8 @@ var debug = false;
 
         var secondaryDisplay = null;
         
-        updatePrompterData();
+        if (!scriptManager.isReady() || !sendToPrompter())
+            return;
 
         // Determine whether to load "Primary".
         instance[0] = (document.getElementById("primary").value > 0) ? true : false; 
@@ -720,7 +618,8 @@ var debug = false;
         // Stops the event but continues executing the code.
         event.preventDefault();
         // Update data.
-        updatePrompterData();
+        if (!sendToPrompter())
+            return;
         if (debug) console.log("Updating prompter contents");
         // Request update on teleprompter other instance.
         listener({
@@ -747,8 +646,9 @@ var debug = false;
 
     function clearAllRequest() {
         if (confirm("You've pressed F6. Do you wish to perform a factory reset of Teleprompter? You will loose all saved scripts and custom styles.") ) {
+            scriptManager.abandon();
+            window.removeEventListener("beforeunload", saveSettings);
             dataManager.clearAll();
-            window.removeEventListener("beforeunload", updatePrompterData);
             refresh();
         }
     }
@@ -820,6 +720,15 @@ var debug = false;
         // keyCode is announced to be deprecated but not all browsers support key as of 2016.
         if (event.key === undefined)
             event.key = event.keyCode;
+        // Leave keys alone while a dialog is open or something is being typed. Function keys still work.
+        var target = event.target;
+        if (document.querySelector("dialog[open], .tox-dialog") ||
+            target && target.closest && target.closest(".tox") ||
+            target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName) && !/^(Escape|F\d+)$/.test(event.key))
+            return;
+        // So do browser shortcuts, such as Ctrl+C.
+        if (event.ctrlKey || event.metaKey || event.altKey)
+            return;
         if (!editorFocused) {
             if (debug) console.log(event.key);
             switch (event.key) {
@@ -1007,14 +916,11 @@ var debug = false;
         }
         else
             window.location = "#close";
-        document.getElementById("prompt").focus();
-        var sideBar = document.querySelector("#wrapper");
-        if (!sideBar.classList.contains("toggled"))
-            sideBar.classList.toggle("toggled");
+        scriptManager.closeList();
     }
 
     // Save last use settings
-    window.addEventListener("beforeunload", updatePrompterData);
+    window.addEventListener("beforeunload", saveSettings);
 
     function updateFont(value) {
         if (debug) console.log("Updating font.");
@@ -1244,8 +1150,7 @@ var debug = false;
     }*/
 
     function addQRConnection(ip) {
-        var wrapper = document.querySelector("#wrapper");
-        var sidebarWrapper = wrapper.querySelector("#sidebar-wrapper");
+        var sidebarWrapper = document.getElementById("scriptPanel");
 
         var div = document.createElement("div");
         div.id = "sidebar-connect";
@@ -1317,103 +1222,28 @@ var debug = false;
         sidebarWrapper.insertBefore(div, sidebarWrapper.childNodes[0]);
     }
 
-    // Teleprompter Scripts File Manager
+    // Scripts and text editor
     function initScripts() {
-        //initialize SideBar
-        var sid = sidebar.on('scripts',{
-            "name":"Files",
-            "elementName":"Script",
-            "newElementName":"Untitled",
-            "dataKey":"IFTeleprompterSideBar",
-            "preloadData":[{
-                "name": "Instructions",
-                "data": '<h3>Welcome to Imaginary Teleprompter!</h3><p>Are you ready to tell a story?</p><br><p>"Teleprompter" is the most complete, free software, professional teleprompter for anyone to use. Click on "Prompt It!" whenever you\'re ready and control the speed with the arrow keys.</p><br><h3>Here are some of our features:</h3><ol><li>Control the speed and text-size with the \'Up\' and \'Down\' arrow keys, the \'W\' and \'S\' keys or the mouse wheel. You may press \'Spacebar\' to pause at anytime.</li><li>Move half a screen backwards or forwards by pressing the \'PageUp\' and \'PageDown\' keys.</li><li>Dynamically change the font-size by pressing \'Left\' and \'Right\' or the \'A\' and \'D\' keys.</li><li>Flip modes allow <em>mirroring</em> the prompter in every possible way.</li><li>You can use one or two instances. Mirror one, monitor on the other one.</li><li><a id="5" name="5">Set almost any key as a <em>marker</em> and instantly jump to any part of the script. Try pressing \'5\' now!</a></li><li>Different focus areas allow you to easily use Teleprompter with a webcam, a tablet, or professional teleprompter equipment.</li><li>Time your segments with the built in <em>timer</em>. Press \'Backspace\' to reset the timer.</li><li><a name data-cke-saved-name src="#">You can also set nameless <em>markers</em> and move accross them using the Home and End buttons.</a></li><li>Tweak the <em>Speed</em>, <em>Acceleration Curve</em> and <em>Font Size</em> settings to fit your hosts\' needs.</li><li>Press \'F11\' to enter and leave fullscreen.You may fullscreen the text editor for greater concentration.</li><li>The Rich Text Editor, derived from the highly customizable CKeditor, gives unlimited possibilities on what you can prompt.</li><ul><!-- <li>Add emoticons to indicate feelings and expressions to your hosts.</li>--><li>You may generate and display mathematical equations using the integrated CodeCogs equation editor.<br><table border="1" cellpadding="1" cellspacing="1"><tbody><tr><td>&nbsp;</td><td><img alt="\bg_white \huge \sum_{heta+\Pi }^{80} sin(heta)" src="https://latex.codecogs.com/gif.latex?%5Cdpi%7B300%7D%20%5Cbg_white%20%5Chuge%20%5Csum_%7B%5CTheta&amp;plus;%5CPi%20%7D%5E%7B80%7D%20sin%28%5CTheta%29" /></td><td>&nbsp;</td></tr></tbody></table></li><li>Insert images from the web or copy and paste them into the prompter.<img alt="Picture: Arecibo Sky" src="img/arecibo-sky.jpg"></li> </ul><li>There are various <em>Prompter Styles</em> to choose from. You may also create your own.</li><!-- <li>Download our mobile app, <em>Teleprompter X</em>, to remote control Teleprompter instalations.</li> --><li>Run the "External prompter" on a second screen, add new contents into the editor, then "Update" your prompter in realtime without having to halt your script.</li><li>Teleprompter works across screens with different resolutions and aspect ratios.</li><li>Using calculus and relative measurement units, Teleprompter is built to age gracefully. Speed and contents remain consistent from your smallest screen up to 4k devices and beyond.</li><li>Animations are hardware accelerated for a smooth scroll. A quad-core computer with dedicated graphics and, at least, 2GB RAM is recommended for optimal results.</li><li>Teleprompter doesn\'t stretch a lower quality copy of your prompt for monitoring, instead it renders each instance individually at the highest quality possible. You should lower your resolution to increase performance on lower end machines.</li><li>Text can be pasted from other word processors such as Libre Office Writer&trade; and Microsoft Word&reg;.</li><li>All data is managed locally. We retain no user data.</li><li>Use the standalone installation for greater performance and automatic fullscreen prompting.</li><li>The standalone version comes for Linux, OS X, Microsoft Windows and Free BSD.</li><li>Close prompts and return to the editor by pressing \'ESC\'.</li></ol><hr><h4>How to use anchor shortcuts:</h4><ol><li>Select a keyword or line you want to jump to on your text in the editor.</li><li>Click on the <strong>Flag Icon</strong> on the editor\'s tool bar.</li><li>A box named "Anchor Properties" should have appeared. Type any single key of your choice and click \'Ok\'.<br>Note preassigned keys, such as WASD and Spacebar will be ignored.</li><li>Repeat as many times as you wish.</li><li>When prompting, press on the shortcut key to jump into the desired location.</li></ol><p>###</p>',
-                "editable": false
-            }],
-
-        });
-
-       function save() {
-            if (sid.currentElement != 0) {
-                var scriptsData = sid.getElements();
-                scriptsData[sid.currentElement]["data"] = document.getElementById("prompt").innerHTML;
-                sid.getSaveMode().setItem(sid.getDataKey(), JSON.stringify(scriptsData));
-            }
-        }
-
-        sid.selectedElement = function(element) {
-            var scriptsData = sid.getElements();
-            if (scriptsData[sid.currentElement].hasOwnProperty('data'))
-                document.getElementById("prompt").innerHTML = scriptsData[sid.currentElement]['data'];
-            else
-                document.getElementById("prompt").innerHTML = "";
-            document.querySelector("#wrapper").classList.toggle("toggled");
-        }
-
-        sid.addElementEnded = function(element) {
-            if (debug) console.log(element);
-            sid.selectedElement(element);
-        }
-
-        sid.setEvent('input','prompt',function() {
-            save();
-        });
-
-        CKEDITOR.on('instanceReady', function(event) {
-            var editor = event.editor,
-            scriptsData = sid.getElements();
-            if (scriptsData[sid.currentElement].hasOwnProperty('data'))
-                document.getElementById("prompt").innerHTML = scriptsData[sid.currentElement]['data'];
-            else
-                document.getElementById("prompt").innerHTML = "";
-
-            editor.on('dialogDefinition', function(event) {
-                save();
-            });
-
-            editor.on('change', function(event) {
-                save();
-            });
-
-            editor.on('paste', function(event) {
-                // event.data.type
-                // save();
-            });
-
-            editor.on('key', function(event) {
-                if (event.key === undefined)
-                    event.key = event.data.keyCode;
-                if (debug) console.log(event.key);
-                if (sid.instructionsAreLoaded() && -1===[1114129,1114177,1114179,1114121,5570578,1114337,4456466,2228240,91,225,27,112,113,114,115,116,117,118,119,120,121,122,123,45,20,33,34,35,36,37,38,39,40].indexOf(event.key)) {
-                    window.location = '#sidebarAddElement';
-                    document.getElementById("inputName").focus();
-                } else if (event.key===122 || event.key==="F11") {
+        scriptManager.init();
+        scriptEditor.create({
+            toggleFullscreen: toggleFullscreen,
+            onChange: scriptManager.onEditorChange,
+            onFocus: function(focused) {
+                editorFocused = focused;
+            },
+            onKeyDown: function(event) {
+                if (event.key === "F11") {
+                    event.preventDefault();
                     toggleFullscreen();
-                } else if (event.key===119 || event.key==="F8") {
+                } else if (event.key === "F8") {
+                    event.preventDefault();
                     togglePrompter();
                 }
-                return true;
-            });
-
-            editor.on('focus', function() {
-                editorFocused = true;
-                if (debug) console.log('Editor focused.');
-                // save();
-            });
-
-            editor.on('blur', function() {
-                editorFocused = false;
-                if (debug) console.log('Editor out of focus.');
-                save();
-            });
+            }
+        }).then(scriptManager.start).catch(function(err) {
+            console.error(err);
+            scriptManager.fail();
         });
-
-        var menuToggle = document.querySelector("#menu-toggle");
-        menuToggle.onclick = function(event) {
-            event.preventDefault();
-            document.querySelector("#wrapper").classList.toggle("toggled");
-            save();
-        };
     }
 
     // Initialize objects after DOM is loaded

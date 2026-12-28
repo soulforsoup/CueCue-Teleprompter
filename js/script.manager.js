@@ -1,0 +1,636 @@
+/*
+	Imaginary Teleprompter
+	Copyright (C) 2015 Imaginary Sense Inc. and contributors
+
+	This file is part of Imaginary Teleprompter, free software under the
+	GNU General Public License, version 3 or (at your option) any later version.
+	See the LICENSE file for details.
+*/
+
+// Reads and writes the scripts kept in this browser. Scripts are always found by
+// id, and every write starts from what is stored now, so that a change to one
+// script can't bring back an old version of another.
+var scriptStore = (function() {
+    'use strict';
+
+    var SCRIPTS_KEY = "IFTeleprompterSideBar",
+        LAST_KEY = "IFTeleprompterLastScript";
+
+    function createID(taken) {
+        var id;
+        do {
+            id = "s" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+        } while (taken[id]);
+        return id;
+    }
+
+    function read() {
+        var raw = localStorage.getItem(SCRIPTS_KEY),
+            scripts = null,
+            taken = {},
+            repaired = false;
+        if (raw === null)
+            return [];
+        try {
+            scripts = JSON.parse(raw);
+        } catch (err) {}
+        if (!Array.isArray(scripts)) {
+            // Unreadable. Keep a copy instead of overwriting it.
+            localStorage.setItem(SCRIPTS_KEY + "Damaged", raw);
+            localStorage.removeItem(SCRIPTS_KEY);
+            return [];
+        }
+        // Older versions stored the built-in guide as a script that can't be edited.
+        scripts = scripts.filter(function(script) {
+            return script && script.editable !== false;
+        });
+        // They could also store scripts without an id, or with a repeated one.
+        scripts.forEach(function(script) {
+            if (!script.id || taken[script.id]) {
+                script.id = createID(taken);
+                repaired = true;
+            }
+            taken[script.id] = true;
+        });
+        if (repaired)
+            write(scripts);
+        return scripts;
+    }
+
+    // Throws when the browser refuses to store the data, usually because it's full.
+    function write(scripts) {
+        localStorage.setItem(SCRIPTS_KEY, JSON.stringify(scripts));
+    }
+
+    function get(id) {
+        return read().find(function(script) {
+            return script.id === id;
+        }) || null;
+    }
+
+    function create(name, data) {
+        var scripts = read(),
+            taken = {};
+        scripts.forEach(function(script) {
+            taken[script.id] = true;
+        });
+        var script = {
+            id: createID(taken),
+            name: name,
+            data: data,
+            editable: true,
+            modified: Date.now()
+        };
+        scripts.push(script);
+        write(scripts);
+        return script;
+    }
+
+    function saveData(id, name, data) {
+        var scripts = read(),
+            script = scripts.find(function(item) {
+                return item.id === id;
+            });
+        // If it was deleted in another tab while being edited here, put it back.
+        if (!script) {
+            script = { id: id, name: name, editable: true };
+            scripts.push(script);
+        }
+        script.data = data;
+        script.modified = Date.now();
+        write(scripts);
+        return script;
+    }
+
+    function rename(id, name) {
+        var scripts = read();
+        scripts.forEach(function(script) {
+            if (script.id === id)
+                script.name = name;
+        });
+        write(scripts);
+    }
+
+    function remove(id) {
+        write(read().filter(function(script) {
+            return script.id !== id;
+        }));
+    }
+
+    return {
+        KEY: SCRIPTS_KEY,
+        list: read,
+        get: get,
+        create: create,
+        saveData: saveData,
+        rename: rename,
+        remove: remove,
+        getLast: function() {
+            return localStorage.getItem(LAST_KEY);
+        },
+        setLast: function(id) {
+            // Only a convenience, so never let it get in the way.
+            try {
+                localStorage.setItem(LAST_KEY, id);
+            } catch (err) {}
+        }
+    };
+}());
+
+// Script list, script bar, and everything about opening and saving scripts.
+var scriptManager = (function() {
+    'use strict';
+
+    var AUTOSAVE_DELAY = 800,
+        MAX_NAME_LENGTH = 120,
+        GUIDE = { id: "guide", name: "Instructions", guide: true };
+
+    var editor = null,          // Set once the text editor is ready.
+        current = GUIDE,        // The script that is open.
+        savedContent = "",      // Editor contents as of the last save or load.
+        saveTimer = null,
+        saveFailed = false,
+        toastTimer = null,
+        abandoned = false;      // True after a factory reset: nothing may be saved.
+
+    function $id(id) {
+        return document.getElementById(id);
+    }
+
+    function formatTime(timestamp) {
+        var date = new Date(timestamp),
+            time = date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        if (date.toDateString() === new Date().toDateString())
+            return time;
+        return date.toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" }) + ", " + time;
+    }
+
+    /* Feedback */
+
+    function setStatus(state, text) {
+        $id("scriptStatus").className = "status-" + state;
+        $id("scriptStatusText").textContent = text;
+    }
+
+    function showSavedStatus() {
+        if (current.guide)
+            setStatus("guide", "Built-in guide, read only. Create a new script to start writing.");
+        else if (current.modified)
+            setStatus("saved", "Saved in this browser at " + formatTime(current.modified));
+        else
+            setStatus("saved", "Saved in this browser");
+    }
+
+    function toast(message) {
+        var box = $id("scriptToast");
+        box.textContent = message;
+        box.classList.add("visible");
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(function() {
+            box.classList.remove("visible");
+        }, 3000);
+    }
+
+    function describeError(err) {
+        if (err && (err.name === "QuotaExceededError" || err.name === "NS_ERROR_DOM_QUOTA_REACHED"))
+            return "this browser's storage is full. Download this script to keep it, then delete old scripts or large images.";
+        return "the browser refused to store it. Download this script to keep it.";
+    }
+
+    function updateBar() {
+        $id("scriptTitle").textContent = current.name;
+        $id("saveScript").disabled = !!current.guide;
+        $id("downloadScript").disabled = !!current.guide;
+        updateWordCount();
+    }
+
+    function updateWordCount() {
+        var words = editor ? editor.countWords() : 0;
+        $id("scriptWords").textContent = words + (words === 1 ? " word" : " words");
+    }
+
+    /* Saving */
+
+    function hasUnsavedChanges() {
+        return !!editor && !current.guide && !abandoned && editor.getContent() !== savedContent;
+    }
+
+    // Saves the open script if needed. Returns false if its changes could not be stored.
+    function save() {
+        clearTimeout(saveTimer);
+        saveTimer = null;
+        if (!editor || current.guide || abandoned)
+            return true;
+        var content = editor.getContent();
+        if (content !== savedContent) {
+            try {
+                current = scriptStore.saveData(current.id, current.name, content);
+            } catch (err) {
+                saveFailed = true;
+                setStatus("error", "Not saved: " + describeError(err));
+                return false;
+            }
+            savedContent = content;
+            renderList();
+        }
+        saveFailed = false;
+        showSavedStatus();
+        return true;
+    }
+
+    function saveNow() {
+        if (current.guide)
+            openNameDialog("new");
+        else if (save())
+            toast("\u201C" + current.name + "\u201D saved in this browser");
+    }
+
+    function onEditorChange() {
+        if (!editor || current.guide || abandoned)
+            return;
+        // While saving fails, leave the explanation on screen.
+        if (!saveFailed)
+            setStatus("unsaved", "Unsaved changes\u2026");
+        clearTimeout(saveTimer);
+        saveTimer = setTimeout(function() {
+            save();
+            updateWordCount();
+        }, AUTOSAVE_DELAY);
+    }
+
+    // To be called before the open script is replaced by another one.
+    function canLeaveCurrent() {
+        return save() || window.confirm("\u201C" + current.name + "\u201D has changes that could not be saved. Open another script and lose them?");
+    }
+
+    /* Opening */
+
+    function show(script) {
+        clearTimeout(saveTimer);
+        saveTimer = null;
+        saveFailed = false;
+        current = script;
+        editor.setContent(script.guide ? $id("guideContent").innerHTML : script.data || "", !!script.guide);
+        savedContent = editor.getContent();
+        scriptStore.setLast(script.id);
+        updateBar();
+        showSavedStatus();
+        renderList();
+    }
+
+    function open(id) {
+        if (!editor)
+            return;
+        if (id !== current.id) {
+            if (!canLeaveCurrent())
+                return;
+            show((id !== GUIDE.id && scriptStore.get(id)) || GUIDE);
+            window.scrollTo(0, 0);
+            toast("Opened \u201C" + current.name + "\u201D");
+        }
+        closeList();
+    }
+
+    function createScript(name, data) {
+        try {
+            return scriptStore.create(name, data);
+        } catch (err) {
+            window.alert("\u201C" + name + "\u201D could not be created: " + describeError(err));
+            return null;
+        }
+    }
+
+    /* Import and download */
+
+    function download(id) {
+        // Use what's on screen for the open script, even if it could not be saved.
+        var isCurrent = id === current.id,
+            script = isCurrent ? current : scriptStore.get(id);
+        if (!script || script.guide || !editor)
+            return;
+        var html = '<!DOCTYPE html>\n<html>\n<head>\n<meta charset="utf-8">\n<title>' + scriptEditor.escapeHTML(script.name) +
+                "</title>\n</head>\n<body>\n" + (isCurrent ? editor.getContent() : script.data) + "\n</body>\n</html>\n",
+            link = document.createElement("a"),
+            url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
+        link.href = url;
+        link.download = script.name.replace(/[\\\/:*?"<>|\x00-\x1f]/g, "_") + ".html";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(function() {
+            URL.revokeObjectURL(url);
+        }, 10000);
+        toast("Downloaded \u201C" + script.name + "\u201D");
+    }
+
+    function textToHTML(text) {
+        return text.split(/\r\n|\r|\n/).map(function(line) {
+            return "<p>" + (scriptEditor.escapeHTML(line) || "<br>") + "</p>";
+        }).join("\n");
+    }
+
+    function readFile(file) {
+        return new Promise(function(resolve, reject) {
+            var reader = new FileReader();
+            reader.onload = function() {
+                resolve(reader.result);
+            };
+            reader.onerror = reject;
+            reader.readAsText(file);
+        });
+    }
+
+    function importFiles(event) {
+        var input = event.target,
+            files = Array.from(input.files),
+            failed = [],
+            imported = [];
+        files.reduce(function(previous, file) {
+            return previous.then(function() {
+                var isHTML = /\.html?$/i.test(file.name) || file.type === "text/html",
+                    isText = /\.(txt|text)$/i.test(file.name) || file.type === "text/plain";
+                if (!isHTML && !isText) {
+                    failed.push(file.name);
+                    return;
+                }
+                return readFile(file).then(function(text) {
+                    var name = file.name.replace(/\.(html?|txt|text)$/i, "").slice(0, MAX_NAME_LENGTH) || "Untitled",
+                        data = isHTML ? new DOMParser().parseFromString(text, "text/html").body.innerHTML : textToHTML(text),
+                        script = createScript(name, data);
+                    if (script)
+                        imported.push(script);
+                }, function() {
+                    failed.push(file.name);
+                });
+            });
+        }, Promise.resolve()).then(function() {
+            input.value = ""; // Allows importing the same file again.
+            renderList();
+            if (imported.length) {
+                open(imported[imported.length - 1].id);
+                toast(imported.length === 1 ? "Imported \u201C" + imported[0].name + "\u201D" : "Imported " + imported.length + " scripts");
+            }
+            if (failed.length)
+                window.alert("These files could not be imported: " + failed.join(", ") + ".\nOnly .txt and .html files are supported.");
+        });
+    }
+
+    /* Dialogs */
+
+    function openNameDialog(purpose, script) {
+        var dialog = $id("nameDialog"),
+            input = $id("scriptName");
+        if (!editor || dialog.open)
+            return;
+        $id("nameDialogTitle").textContent = purpose === "new" ? "New script" : "Rename script";
+        $id("nameDialogConfirm").textContent = purpose === "new" ? "Create" : "Rename";
+        input.value = script ? script.name : "";
+        input.maxLength = MAX_NAME_LENGTH;
+        $id("nameDialogForm").onsubmit = function() {
+            var name = input.value.trim();
+            if (!name) {
+                input.value = "";
+                input.reportValidity();
+                return false;
+            }
+            dialog.close();
+            if (purpose === "new") {
+                if (!canLeaveCurrent())
+                    return false;
+                var created = createScript(name, "");
+                if (created) {
+                    show(created);
+                    closeList();
+                    toast("Created \u201C" + name + "\u201D. It saves as you type.");
+                    editor.focus();
+                }
+            } else {
+                try {
+                    scriptStore.rename(script.id, name);
+                } catch (err) {
+                    window.alert("The script could not be renamed: " + describeError(err));
+                    return false;
+                }
+                if (script.id === current.id) {
+                    current.name = name;
+                    updateBar();
+                }
+                renderList();
+                toast("Renamed to \u201C" + name + "\u201D");
+            }
+            return false;
+        };
+        dialog.showModal();
+        input.focus();
+        input.select();
+    }
+
+    function openDeleteDialog(script) {
+        var dialog = $id("deleteDialog");
+        $id("deleteDialogName").textContent = script.name;
+        $id("deleteDialogConfirm").onclick = function() {
+            dialog.close();
+            var scripts = scriptStore.list(),
+                index = scripts.findIndex(function(item) {
+                    return item.id === script.id;
+                }),
+                neighbour = scripts[index + 1] || scripts[index - 1] || GUIDE;
+            try {
+                scriptStore.remove(script.id);
+            } catch (err) {
+                window.alert("The script could not be deleted.");
+                return;
+            }
+            if (script.id === current.id)
+                show(neighbour);
+            else
+                renderList();
+            toast("Deleted \u201C" + script.name + "\u201D");
+        };
+        dialog.showModal();
+    }
+
+    /* Script list */
+
+    function iconButton(icon, label, action) {
+        var button = document.createElement("button");
+        button.type = "button";
+        button.className = "script-action glyphicon glyphicon-" + icon;
+        button.title = label;
+        button.setAttribute("aria-label", label);
+        button.onclick = action;
+        return button;
+    }
+
+    function listItem(script) {
+        var li = document.createElement("li"),
+            openButton = document.createElement("button"),
+            name = document.createElement("span"),
+            detail = document.createElement("span"),
+            isCurrent = script.id === current.id;
+        openButton.type = "button";
+        openButton.className = "script-open";
+        name.className = "script-name";
+        name.textContent = script.name;
+        detail.className = "script-detail";
+        detail.textContent = (isCurrent ? "Open now" : "") + (isCurrent && (script.guide || script.modified) ? " \u00B7 " : "") +
+            (script.guide ? "Built-in guide" : script.modified ? "Saved " + formatTime(script.modified) : "");
+        openButton.appendChild(name);
+        openButton.appendChild(detail);
+        openButton.onclick = function() {
+            open(script.id);
+        };
+        li.appendChild(openButton);
+        if (isCurrent) {
+            li.className = "current";
+            openButton.setAttribute("aria-current", "true");
+        }
+        if (!script.guide) {
+            li.appendChild(iconButton("pencil", "Rename " + script.name, function() {
+                openNameDialog("rename", script);
+            }));
+            li.appendChild(iconButton("download-alt", "Download " + script.name, function() {
+                download(script.id);
+            }));
+            li.appendChild(iconButton("trash", "Delete " + script.name, function() {
+                openDeleteDialog(script);
+            }));
+        }
+        return li;
+    }
+
+    function renderList() {
+        var list = $id("scriptList");
+        list.textContent = "";
+        scriptStore.list().concat(GUIDE).forEach(function(script) {
+            list.appendChild(listItem(script));
+        });
+    }
+
+    function isListOpen() {
+        return $id("scriptPanel").classList.contains("open");
+    }
+
+    function openList() {
+        renderList();
+        $id("scriptPanel").classList.add("open");
+        $id("toggleScripts").setAttribute("aria-expanded", "true");
+        $id("closeScripts").focus();
+    }
+
+    function closeList() {
+        $id("scriptPanel").classList.remove("open");
+        $id("toggleScripts").setAttribute("aria-expanded", "false");
+    }
+
+    /* Set-up */
+
+    // Another tab of this site changed the stored scripts.
+    function onStorage(event) {
+        if (event.key !== scriptStore.KEY || !editor || abandoned)
+            return;
+        var stored = scriptStore.get(current.id);
+        if (stored && !hasUnsavedChanges() && stored.data !== current.data) {
+            show(stored);
+            toast("\u201C" + current.name + "\u201D was updated from another tab");
+        } else {
+            if (stored && stored.name !== current.name) {
+                current.name = stored.name;
+                updateBar();
+            }
+            renderList();
+        }
+    }
+
+    function init() {
+        $id("toggleScripts").onclick = function() {
+            if (isListOpen())
+                closeList();
+            else
+                openList();
+        };
+        $id("closeScripts").onclick = function() {
+            closeList();
+            $id("toggleScripts").focus();
+        };
+        $id("newScript").onclick = $id("newScriptFromList").onclick = function() {
+            openNameDialog("new");
+        };
+        $id("importScripts").onclick = function() {
+            if (editor)
+                $id("importInput").click();
+        };
+        $id("importInput").onchange = importFiles;
+        $id("saveScript").onclick = saveNow;
+        $id("downloadScript").onclick = function() {
+            download(current.id);
+        };
+        document.querySelectorAll("dialog [data-close]").forEach(function(button) {
+            button.onclick = function() {
+                button.closest("dialog").close();
+            };
+        });
+
+        // Ctrl+S or Cmd+S, wherever the focus is.
+        document.addEventListener("keydown", function(event) {
+            if ((event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey && event.key.toLowerCase() === "s") {
+                event.preventDefault();
+                event.stopPropagation();
+                saveNow();
+            }
+        }, true);
+
+        window.addEventListener("storage", onStorage);
+        // Phones may close a page in the background without any other warning.
+        document.addEventListener("visibilitychange", function() {
+            if (document.visibilityState === "hidden")
+                save();
+        });
+        window.addEventListener("pagehide", save);
+        window.addEventListener("beforeunload", function(event) {
+            if (!save()) {
+                event.preventDefault();
+                event.returnValue = "";
+            }
+        });
+        renderList();
+    }
+
+    // Called when the text editor is ready: go back to the last open script.
+    function start(readyEditor) {
+        editor = readyEditor;
+        var last = scriptStore.getLast(),
+            scripts = scriptStore.list(),
+            script = scriptStore.get(last);
+        // Coming from a version that didn't remember it.
+        if (last === null && scripts.length)
+            script = scripts[scripts.length - 1];
+        show(script || GUIDE);
+        if (script)
+            toast("Reopened \u201C" + script.name + "\u201D");
+    }
+
+    return {
+        init: init,
+        start: start,
+        save: save,
+        saveNow: saveNow,
+        onEditorChange: onEditorChange,
+        closeList: closeList,
+        isGuideOpen: function() {
+            return !!current.guide;
+        },
+        getContent: function() {
+            return editor ? editor.getContent() : "";
+        },
+        isReady: function() {
+            return !!editor;
+        },
+        fail: function() {
+            setStatus("error", "The text editor could not start. Your saved scripts are safe; try reloading the page.");
+        },
+        abandon: function() {
+            abandoned = true;
+        }
+    };
+}());
