@@ -9,9 +9,45 @@ const openList = async (page) => {
 	await expect(page.locator("#scriptPanel")).toHaveClass("open");
 };
 
-test("starts with the read-only guide", async ({ page }) => {
+test("starts with a draft that can be edited", async ({ page }) => {
 	await open(page);
 	await expect(page).toHaveTitle("CueCue");
+	await expect(page.locator("#scriptTitle")).toHaveText("My script");
+	await expect(status(page)).toContainText("Ready to edit");
+	expect(await content(page)).toContain("Delete this text");
+	// Nothing to keep, or to be reminded of, until it's changed.
+	page.on("dialog", (dialog) => { throw new Error("It asked: " + dialog.message()); });
+	await page.reload();
+	await ready(page);
+	expect(await storedScripts(page)).toHaveLength(0);
+	await page.click("#prompt p");
+	await page.keyboard.press("ControlOrMeta+a");
+	await page.keyboard.type("My own words");
+	await expect(status(page)).toHaveText(/^Saved in this browser only/);
+	expect(await content(page)).toBe("<p>My own words</p>");
+	expect((await storedScripts(page)).map((script) => [script.name, script.data])).toEqual([["My script", "<p>My own words</p>"]]);
+	// Deleting the last script starts over.
+	await openList(page);
+	await page.click("[aria-label='Delete My script']");
+	await page.click("#deleteDialogConfirm");
+	expect(await content(page)).toContain("Delete this text");
+	expect(await storedScripts(page)).toHaveLength(0);
+});
+
+test("the draft can be renamed and saved without changing it", async ({ page }) => {
+	await open(page);
+	await openList(page);
+	await page.click("[aria-label='Rename My script']");
+	await page.fill("#scriptName", "Wedding");
+	await page.keyboard.press("Enter");
+	await expect(page.locator("#scriptTitle")).toHaveText("Wedding");
+	expect((await storedScripts(page)).map((script) => script.name)).toEqual(["Wedding"]);
+});
+
+test("the guide is read-only", async ({ page }) => {
+	await open(page);
+	await openList(page);
+	await page.click(".script-open >> text=Instructions");
 	await expect(page.locator("#scriptTitle")).toHaveText("Instructions");
 	await expect(status(page)).toContainText("read only");
 	const before = await content(page);

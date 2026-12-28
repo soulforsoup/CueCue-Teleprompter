@@ -173,10 +173,12 @@ var scriptManager = (function() {
     var AUTOSAVE_DELAY = 800,
         MAX_NAME_LENGTH = 120,
         WORDS_PER_MINUTE = 140, // A common pace for speeches.
-        GUIDE = { id: "guide", name: "Instructions", guide: true };
+        GUIDE = { id: "guide", name: "Instructions", guide: true },
+        // What there is before the first script. It's only stored once it's changed.
+        DRAFT = { id: "draft", name: "My script", draft: true };
 
     var editor = null,          // Set once the text editor is ready.
-        current = GUIDE,        // The script that is open.
+        current = DRAFT,        // The script that is open.
         savedContent = "",      // Editor contents as of the last save or load.
         saveTimer = null,
         saveFailed = false,
@@ -205,6 +207,8 @@ var scriptManager = (function() {
     function showSavedStatus() {
         if (current.guide)
             setStatus("guide", "Built-in guide, read only. Create a new script to start writing.");
+        else if (current.draft)
+            setStatus("guide", "Ready to edit. It saves as you type.");
         else {
             var time = current.modified ? " at " + formatTime(current.modified) : "";
             if (!current.data)
@@ -252,13 +256,13 @@ var scriptManager = (function() {
     }
 
     // Saves the open script if needed. Returns false if its changes could not be stored.
-    function save() {
+    function save(evenUnchanged) {
         clearTimeout(saveTimer);
         saveTimer = null;
         if (!editor || current.guide || abandoned)
             return true;
         var content = editor.getContent();
-        if (content !== savedContent) {
+        if (content !== savedContent || evenUnchanged === true && current.draft) {
             try {
                 current = scriptStore.saveData(current.id, current.name, content);
             } catch (err) {
@@ -277,7 +281,7 @@ var scriptManager = (function() {
     function saveNow() {
         if (current.guide)
             openNameDialog("new");
-        else if (save())
+        else if (save(true))
             toast("\u201C" + current.name + "\u201D saved in this browser");
     }
 
@@ -309,7 +313,7 @@ var scriptManager = (function() {
         saveTimer = null;
         saveFailed = false;
         current = script;
-        editor.setContent(script.guide ? $id("guideContent").innerHTML : script.data || "", !!script.guide);
+        editor.setContent(script.guide || script.draft ? $id(script.guide ? "guideContent" : "draftContent").innerHTML : script.data || "", !!script.guide);
         savedContent = editor.getContent();
         scriptStore.setLast(script.id);
         updateBar();
@@ -323,7 +327,7 @@ var scriptManager = (function() {
         if (id !== current.id) {
             if (!canLeaveCurrent())
                 return;
-            show((id !== GUIDE.id && scriptStore.get(id)) || GUIDE);
+            show(id === GUIDE.id ? GUIDE : scriptStore.get(id) || DRAFT);
             $id("promptcontainer").scrollTop = 0;
             toast("Opened \u201C" + current.name + "\u201D");
         }
@@ -577,7 +581,13 @@ var scriptManager = (function() {
                 }
             } else {
                 try {
-                    scriptStore.rename(script.id, name);
+                    // The draft has to be stored to keep its name.
+                    if (script.draft) {
+                        current = scriptStore.saveData(script.id, name, editor.getContent());
+                        savedContent = current.data;
+                        showSavedStatus();
+                    } else
+                        scriptStore.rename(script.id, name);
                 } catch (err) {
                     window.alert("The script could not be renamed: " + describeError(err));
                     return false;
@@ -605,7 +615,7 @@ var scriptManager = (function() {
                 index = scripts.findIndex(function(item) {
                     return item.id === script.id;
                 }),
-                neighbour = scripts[index + 1] || scripts[index - 1] || GUIDE;
+                neighbour = scripts[index + 1] || scripts[index - 1] || DRAFT;
             try {
                 scriptStore.remove(script.id);
             } catch (err) {
@@ -670,8 +680,8 @@ var scriptManager = (function() {
         name.className = "script-name";
         name.textContent = script.name;
         detail.className = "script-detail";
-        detail.textContent = (isCurrent ? "Open now" : "") + (isCurrent && (script.guide || script.modified) ? " \u00B7 " : "") +
-            (script.guide ? "Built-in guide" : script.modified ? "Saved " + formatTime(script.modified) : "") +
+        detail.textContent = (isCurrent ? "Open now" : "") + (isCurrent && (script.guide || script.draft || script.modified) ? " \u00B7 " : "") +
+            (script.guide ? "Built-in guide" : script.draft ? "Not changed yet" : script.modified ? "Saved " + formatTime(script.modified) : "") +
             (!script.guide && script.data && !scriptStore.isDownloaded(script) ? " \u00B7 Not downloaded" : "");
         openButton.appendChild(name);
         openButton.appendChild(detail);
@@ -687,6 +697,8 @@ var scriptManager = (function() {
             li.appendChild(iconButton("pencil", "Rename " + script.name, function() {
                 openNameDialog("rename", script);
             }));
+        }
+        if (!script.guide && !script.draft) {
             li.appendChild(iconButton("download", "Download " + script.name, function() {
                 download(script.id);
             }));
@@ -698,9 +710,10 @@ var scriptManager = (function() {
     }
 
     function renderList() {
-        var list = $id("scriptList");
+        var list = $id("scriptList"),
+            scripts = scriptStore.list();
         list.textContent = "";
-        scriptStore.list().concat(GUIDE).forEach(function(script) {
+        (scripts.length ? scripts : [DRAFT]).concat(GUIDE).forEach(function(script) {
             list.appendChild(listItem(script));
         });
     }
@@ -811,13 +824,10 @@ var scriptManager = (function() {
     // Called when the text editor is ready: go back to the last open script.
     function start(readyEditor) {
         editor = readyEditor;
-        var last = scriptStore.getLast(),
-            scripts = scriptStore.list(),
-            script = scriptStore.get(last);
-        // Coming from a version that didn't remember it.
-        if (last === null && scripts.length)
-            script = scripts[scripts.length - 1];
-        show(script || GUIDE);
+        var scripts = scriptStore.list(),
+            // Always one that can be edited, even if the guide was the last one open.
+            script = scriptStore.get(scriptStore.getLast()) || scripts[scripts.length - 1];
+        show(script || DRAFT);
         if (script)
             toast("Reopened \u201C" + script.name + "\u201D");
     }
