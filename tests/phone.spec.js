@@ -79,3 +79,14 @@ test("makes room for a keyboard that covers the page", async ({ page }) => {
 	});
 	expect(await page.evaluate(() => document.body.style.height)).toBe("");
 });
+
+test("the voice download fits and can be dismissed", async ({page}) => {
+	await open(page);
+	if (!await page.locator("#settings").isVisible()) await page.click("#toggleSettings");
+	await page.click("#followVoice");
+	const dialog = page.locator("#voiceDialog");
+	await expect(dialog).toBeVisible();
+	expect(await dialog.evaluate(d => d.scrollWidth <= d.clientWidth)).toBe(true);
+	await page.tap("#voiceCancel");
+	await expect(page.locator("#followVoice")).not.toBeChecked();
+});

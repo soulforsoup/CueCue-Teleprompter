@@ -18,6 +18,14 @@ A free teleprompter that runs in your browser. There's nothing to install and no
 - **Works offline.** After the first visit it doesn't need the internet, and it can be installed as an app.
 - **Light and dark.** Follows your device, or your choice.
 
+## Follow my voice
+
+Under **Scrolling**, turn on **Follow my voice** and choose **Download & Enable**. The English engine needs about 41.4 MB once. Use HTTPS or localhost in a browser with WebAssembly SIMD, AudioWorklet and Cache Storage. The browser may evict the files along with other site data.
+
+Start prompting and allow the microphone. Wait for **Listening** before reading. The script follows recognized words. If it loses your place, read a few distinctive words or drag to the right line. Pause with Space or a tap. Choose **Use speed** to switch back to regular scrolling. Voice mode uses the middle when shading is off.
+
+Speech recognition runs on the presenting device. CueCue keeps a short working buffer in memory, never saves the recording or transcript, and stops the microphone when you leave prompting. It cannot identify individual speakers. Use a close microphone and rehearse in the actual room, especially on slower devices.
+
 ## Your scripts
 
 Scripts save as you type, in your browser's storage on your device. Nothing is uploaded. Clearing the browser's data deletes them, and Safari may do so if you don't use the site for 7 days, so download a copy of the ones you want to keep. CueCue shows which ones you haven't downloaded. Earlier versions of each script are kept in the browser too, under the clock button.
@@ -49,11 +57,11 @@ python3 -m http.server
 
 Then open http://localhost:8000.
 
-`sw.js` keeps a copy of the site in the browser for offline use. It always tries the network first, so there's no version to increase. Files that are needed offline should be added to its list.
+`sw.js` keeps a copy of the site in the browser for offline use. It tries the network first for the app. The optional [speech engine](voice/README.md) has a separate, consent-only cache. Keep its assets out of the app's precache list.
 
 ## Tests
 
-They run in Chromium, Firefox and WebKit (the engine of Safari) on every push. To run them on your computer, with [Node.js](https://nodejs.org/) and Python 3:
+The browser tests cover Chromium, Firefox and WebKit (the engine of Safari). To run them on your computer, with [Node.js](https://nodejs.org/) and Python 3:
 
 ```bash
 npm install
@@ -64,6 +72,7 @@ npx playwright install
 ```
 
 ```bash
+node tests/alignment.cjs
 npm test
 ```
 

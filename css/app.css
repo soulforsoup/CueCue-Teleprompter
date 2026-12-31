@@ -1368,3 +1368,20 @@ dialog input[type="text"] {
 	font-size: 0.875rem;
 	font-weight: 400;
 }
+
+#voiceProgress { width: 100%; }
+#voiceStatus {
+	position: fixed;
+	z-index: 1061;
+	top: max(10px, env(safe-area-inset-top));
+	right: max(10px, env(safe-area-inset-right));
+	max-width: 90vw;
+	padding: 7px 12px;
+	background: rgba(28,26,36,.88);
+	color: white;
+	font-size: 13px;
+	border: 1px solid rgba(255,255,255,.25);
+	border-radius: 16px;
+	cursor: pointer;
+}
+#prompterControls .control:disabled { opacity: .4; }

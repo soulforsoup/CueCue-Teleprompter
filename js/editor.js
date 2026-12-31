@@ -23,7 +23,7 @@
 (function() {
     'use strict';
 
-    var seeking = false, prompterProgress = 0, leavingFullscreen = false;
+    var voice, seeking = false, prompterProgress = 0, leavingFullscreen = false;
 
     // Shared with teleprompter.js.
     var command = Object.freeze({
@@ -311,7 +311,8 @@
             saveSettings();
             dataManager.setItem(SESSION_KEY, JSON.stringify({
                 html: encodeURIComponent(scriptManager.getContent()),
-                start: scriptManager.getStart()
+                start: scriptManager.getStart(),
+                voice: $id("followVoice").checked
             }));
         } catch (err) {
             window.alert("There isn't enough space in this browser's storage to prompt this script. Delete old scripts or large images and try again.");
@@ -341,6 +342,7 @@
             }
         }
         prompting = true;
+        voice.start();
         inFrame = here;
         waiting = [];
         scriptManager.closeList();
@@ -366,6 +368,7 @@
         waiting = null;
         broadcast({ request: command.close });
         prompting = false;
+        voice.stop();
         prompterWindow = null;
         if (inFrame) {
             $id("teleprompterframe").src = "about:blank";
@@ -499,7 +502,11 @@
         if (location.protocol !== "file:" && event.origin !== location.origin)
             return;
         var message = event.data;
-        if (prompting && message && message.status) {
+        if (prompting && message && (message.status || message.voiceIndex !== undefined)) {
+            if (event.source === (inFrame ? $id("teleprompterframe").contentWindow : prompterWindow) ||
+                (message.voiceDragged && event.source === prompterWindow))
+                voice.update(message);
+            if (!message.status) return;
             // With two prompters, follow the one in this window.
             if (event.source === (inFrame ? $id("teleprompterframe").contentWindow : prompterWindow)) {
                 if (waiting) {
@@ -661,6 +668,7 @@
 
     function init() {
         initSettings();
+        voice = voiceControl(broadcast);
         initPrompting();
         initTouchKeyboard();
         $id("newStyle").onclick = function() {

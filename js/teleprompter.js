@@ -65,6 +65,76 @@
         inputCapDelay = 100,
         limit = 2600;
     
+    var following = false, marks = [], voiceTarget = null;
+
+    // Keep the rich DOM untouched. Range measurements are only needed for the
+    // current line, and a binary search when the presenter moves by hand.
+    function indexVoice() {
+        const walker = document.createTreeWalker(prompt, NodeFilter.SHOW_TEXT);
+        marks = [];
+        let node;
+        while ((node = walker.nextNode())) {
+            for (const match of node.data.matchAll(/\S+/g))
+                marks.push({node, offset: match.index, word: match[0]});
+        }
+        rebaseVoice(true);
+    }
+
+    function readingAt(index) {
+        const mark = marks[index], line = getCharacter(mark.node, mark.offset);
+        return line.top + line.height / 2;
+    }
+
+    function rebaseVoice(initial, dragged) {
+        if (!following) return;
+        setCurrPosStill();
+        voiceTarget = null;
+        let lo = 0, hi = marks.length;
+        const line = getReadingLine() - parseFloat(getComputedStyle(prompt).fontSize) / 2;
+        while (lo < hi) {
+            const mid = (lo + hi) >> 1;
+            if (readingAt(mid) < line) lo = mid + 1;
+            else hi = mid;
+        }
+        editor.postMessage({voiceIndex: Math.min(lo, Math.max(0, marks.length-1)),
+            voiceDragged: !!dragged, voiceWords: initial ? marks.map(m => m.word) : undefined}, getDomain());
+    }
+
+    // A drag on the progress bar can produce many seeks per frame. Coalesce
+    // them and ignore old recognition until the new reading position is known.
+    var voiceSeek = 0;
+    function scheduleVoiceRebase() {
+        clearTimeout(voiceSeek);
+        voiceSeek = setTimeout(function() {
+            voiceSeek = 0;
+            rebaseVoice(false);
+        }, 90);
+    }
+
+    function followWord(i) {
+        if (!following || voiceSeek || !play || pointer.active || !marks[i]) return;
+        const center = readingAt(i);
+        const style = getComputedStyle(prompt);
+        const lineHeight = parseFloat(style.lineHeight) || parseFloat(style.fontSize);
+        // Spread a line's travel over its words. Stay within half a line of
+        // the focus, even if recognition stops in the middle of a sentence.
+        let first = i, last = i;
+        while (first > 0 && i-first < 12 && Math.abs(readingAt(first-1)-center) < lineHeight*0.4) first--;
+        while (last+1 < marks.length && last-i < 12 && Math.abs(readingAt(last+1)-center) < lineHeight*0.4) last++;
+        const offset = ((i-first+0.5)/(last-first+1)-0.5)*lineHeight;
+        const reading = center + offset;
+        const line = focusVerticalDisplacementCorrector();
+        const target = clampPosition(flipV ? reading+line-promptHeight : line-reading);
+        if (voiceTarget === target) return;
+        const gap = Math.abs(target-getCurrPos());
+        // Never sweep a whole skipped paragraph past the reader at high speed.
+        const duration = gap > screenHeight || matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 :
+            Math.min(850, 260 + 160*gap/Math.max(1,focusHeight));
+        voiceTarget = target;
+        animate(duration, target, "cubic-bezier(.25,.35,.35,1)");
+        if (motion) motion.onfinish = null;
+    }
+
     function init() {
         // Local variables
         var flip;
@@ -117,6 +187,7 @@
             editor = window.parent;
         resetSteps();
         // Animation settings
+        following = !!session.voice;
         play = true;
         // Get focus mode
         focus = settings.data.focusMode;
@@ -189,6 +260,16 @@
         keepScreenOn();
         placeAtStart();
         ready = true;
+        if (following) {
+            // Voice mode waits at the focus instead of scrolling through lead-in space.
+            if (focus === 1) {
+                const shift = startPadding - focusVerticalDisplacementCorrector() + focusHeight/3;
+                setCurrPosStill(clampPosition(getCurrPos() + (flipV ? shift : -shift)));
+            }
+            startMoving();
+            indexVoice();
+            resumeAnimation();
+        }
         setInterval(sendStatus, 250, false);
         // The editor waits for this to pass on the keys pressed meanwhile.
         sendStatus(false);
@@ -328,6 +409,7 @@
             if (debug) console.log("Pointer inactive") && false;
             pointer.moved = false;
             pointer.active = false;
+            rebaseVoice(false, true);
             //letGoAnimation();
             timeout(0, syncPrompters);
             startMoving();
@@ -596,6 +678,7 @@
         if (play) {
             // Restart timer.
             timer.start();
+            if (following) return;
             // Get new style variables.
             var currPos = getCurrPos(),
                 destination = getDestination(currPos),
@@ -626,6 +709,7 @@
     }
 
     function focusVerticalDisplacementCorrector() {
+        if (following && focus === 3) return screenHeight/2;
         var vDisp;
         switch (focus) {
             // "None" syncs to top.
@@ -1173,6 +1257,18 @@
         if (event.source === editor && (domain === "*" || event.origin === domain)) {
             // Act according to the message.
             var message = event.data;
+            if (message.voiceOff && following) {
+                following = false;
+                rememberSizes();
+                marks = [];
+                resumeAnimation();
+                return;
+            }
+            if (message.voiceWord !== undefined) return followWord(message.voiceWord);
+            if (following && (message.request === command.incVelocity || message.request === command.decVelocity)) return;
+            if (following && [command.seek, command.restart, command.fastForward, command.rewind,
+                command.anchor, command.nextAnchor, command.previousAnchor].includes(message.request))
+                scheduleVoiceRebase();
             // Limits how fast the speed changes while holding a key.
             if (message.request===command.incVelocity||message.request===command.decVelocity) {
                 if (cap)
@@ -1234,6 +1330,7 @@
                     break;
                 case command.update :
                     updateContents();
+                    if (following) indexVoice();
                     break;
                 case command.close :
                     closeInstance();
@@ -1314,7 +1411,7 @@
         editor.postMessage( { 'status': {
             progress: Math.min(Math.max(progress, 0), 1),
             playing: playing,
-            timeLeft: velocity > 0 ? getRemainingTime(getDestination(position), position) : null,
+            timeLeft: !following && velocity > 0 ? getRemainingTime(getDestination(position), position) : null,
             active: active
         } }, getDomain() );
     }

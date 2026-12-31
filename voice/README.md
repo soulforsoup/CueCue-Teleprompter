@@ -1,0 +1,22 @@
+# Offline English voice following
+
+CueCue vendors [TinyASR at c2e03f2](https://github.com/dkaraush/tinyasr/tree/c2e03f26442ab2e4b9e14c3919a85eede2f86d84) under [Apache 2.0](LICENSE-TinyASR), including its English/Russian/Ukrainian model. [Silero VAD](https://github.com/snakers4/silero-vad) is [MIT licensed](LICENSE-Silero). The speech model and VAD are decompressed. The two numbered files are consecutive pieces of the original English-capable model. No model weights or WASM code were changed. Upstream documents training primarily on [YODAS v3](https://huggingface.co/datasets/espnet/yodas3) (ESPnet, CC BY 3.0).
+
+## Rebuilding
+
+The files are ready to serve as committed. To reproduce them from a local checkout of the pinned revision, run the following from the CueCue root.
+
+```sh
+node voice/prepare.cjs /path/to/tinyasr
+```
+
+This verifies the checkout, extracts the two models, splits at 20 MiB, and checks expected SHA-256 values. Run `node voice/prepare.cjs` after editing the worklet, worker or alignment code to update the integrity manifest. Keep `_headers` when serving with Cloudflare Workers Static Assets. Only the worker needs WASM compilation. It does not need a network connection or cross-origin isolation.
+
+## Data flow and limits
+
+- The editor loads only the settings and consent code by default. Installation verifies the length and SHA-256 of every response before putting it in Cache Storage. Cancelling keeps fully verified files for a retry. Each session checks the cache again, without silently fetching missing models.
+- One editor captures native-rate audio, resamples to 16 kHz mono, and transfers 100 ms blocks with at most 12 outstanding. Overload drops audio instead of growing an unlimited backlog. One dedicated worker holds the model. Pauses and manual jumps invalidate previous audio and start a fresh decoder session with the same weights. The worker is terminated on exit.
+- The single-threaded SIMD runtime uses the upstream streaming session API, greedy search and low-CPU refresh. Multi-threaded builds require shared memory and stricter isolation that would affect embedded media. There is no second recording or offline replay. TinyASR may switch to less frequent updates on a busy CPU.
+- Only committed words are appended. Revised partials replace the provisional suffix. The matcher aligns the last 16 normalized tokens near the cursor and uses a bounded search around rare words for recovery. Long or backward jumps require confirmation or a strong unique phrase. Silence cannot trigger continuing motion.
+- Displays map the resulting word index to their own rich-text ranges. The editor receives script words from the primary display and sends only positions to the outputs. No speech is sent to either display. Additional languages need a compatible model, session language code, locale-specific tokenizer and tests.
+- The tests use the synthetic eSpeak NG English fixture in `tests/fixtures/voice.wav` (US voice, 145 words per minute, 16 kHz mono, three seconds of lead-in and four of trailing silence). Run `node tests/alignment.cjs` for alignment and `npx playwright test tests/voice.spec.js tests/microphone.spec.js --workers=1` for browser inference. Chromium also exercises its simulated microphone offline. Test timing depends on CPU contention.

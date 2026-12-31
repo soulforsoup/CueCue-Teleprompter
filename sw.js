@@ -39,6 +39,8 @@ var CACHE = "teleprompter",
 		"js/appearance.js",
 		"js/data.manager.js",
 		"js/editor.js",
+		"js/voice-assets.js",
+		"js/voice.js",
 		"js/prompt.timer.js",
 		"js/script.editor.js",
 		"js/script.manager.js",
@@ -93,6 +95,14 @@ self.addEventListener("fetch", function(event) {
 	var request = event.request;
 	if (request.method !== "GET" || new URL(request.url).origin !== location.origin)
 		return;
+	// Voice assets are installed explicitly and verified by the editor. Never
+	// include them in the ordinary network-first cache or bypass cancellation.
+	if (request.url.startsWith(new URL("voice/", self.registration.scope).href)) {
+		if (request.cache !== "no-store")
+			event.respondWith(caches.open("cuecue-voice-en").then(cache =>
+				cache.match(request)).then(hit => hit || fetch(request)));
+		return;
+	}
 	event.respondWith(fetch(request, { cache: "no-cache" }).then(function(response) {
 		if (response.status === 200) {
 			var copy = response.clone();

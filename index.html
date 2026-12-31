@@ -130,6 +130,10 @@
 			<section>
 				<h3>Scrolling</h3>
 				<div class="setting">
+					<label class="switch">Follow my voice <input type="checkbox" role="switch" id="followVoice" autocomplete="off"></label>
+					<p class="help" hidden id="voiceUnsupported">Requires a secure connection and a browser with offline audio support.</p>
+				</div>
+				<div class="setting">
 					<label for="speed">Speed</label><output for="speed"></output>
 					<input type="range" id="speed" min="1" max="20" step="0.5" value="4" data-decimals="1">
 				</div>
@@ -227,7 +231,20 @@
 	<div id="scriptToast" role="status"></div>
 	<div id="dropHint" hidden><p>Drop to import<small>Word (.docx), text or HTML</small></p></div>
 
+	<button type="button" id="voiceStatus" aria-live="polite" hidden></button>
+
 	<!-- Dialogs -->
+	<dialog id="voiceDialog" aria-labelledby="voiceTitle">
+		<h2 id="voiceTitle">Follow my voice</h2>
+		<p>Download the English speech engine (<span id="voiceSize"></span>) for offline use. Recognition runs privately on this device. Your audio isn’t saved or sent anywhere.</p>
+		<p>You’ll need to allow microphone access when you start prompting.</p>
+		<progress id="voiceProgress" aria-label="Download progress" max="1" hidden></progress>
+		<p id="voiceNote" role="status"></p>
+		<div class="dialog-buttons">
+			<button type="button" class="button" id="voiceCancel">Cancel</button>
+			<button type="button" class="button primary" id="voiceDownload">Download &amp; Enable</button>
+		</div>
+	</dialog>
 	<dialog id="nameDialog" aria-labelledby="nameDialogTitle">
 		<form id="nameDialogForm">
 			<h2 id="nameDialogTitle">New script</h2>
@@ -366,6 +383,8 @@
 	<script src="js/script.editor.js"></script>
 	<script src="js/version.store.js"></script>
 	<script src="js/script.manager.js"></script>
+	<script src="js/voice-assets.js"></script>
+	<script src="js/voice.js"></script>
 	<script src="js/editor.js"></script>
 </body>
 </html>
