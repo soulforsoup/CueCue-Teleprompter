@@ -18,6 +18,11 @@ test("voice is opt-in, cancellable, verified and reusable", async ({ page }) => 
     await expect(page.locator("#followVoice")).not.toBeChecked();
     await install(page);
     await expect(page.locator("#speed")).toBeDisabled();
+    const runtimes = await page.evaluate(async () => {
+        const cache = await caches.open("cuecue-voice-en");
+        return (await cache.keys()).filter(r => r.url.endsWith(".wasm")).length;
+    });
+    expect(runtimes).toBe(1);
     await page.click("#followVoice");
     const n = requests;
     await page.click("#followVoice");
@@ -60,7 +65,7 @@ test("TinyASR worker aligns spoken audio with the script", async ({ page }) => {
     const positions = await page.evaluate(async () => {
         const cache = await caches.open("cuecue-voice-en");
         const [wasm, vad, ...parts] = await Promise.all(
-            voiceAssets.slice(0, 4).map(async ([name]) => (await cache.match("voice/" + name)).arrayBuffer())
+            voiceFiles().slice(0, 4).map(async ([name]) => (await cache.match("voice/" + name)).arrayBuffer())
         );
         const wav = await (await fetch("tests/fixtures/voice.wav")).arrayBuffer();
         const samples = Float32Array.from(new Int16Array(wav, 44), (v) => v / 32768);
@@ -105,7 +110,7 @@ test("voice download rejects wrong bytes and can retry", async ({ page, browserN
         const network = window.fetch;
         window.fetch = async (...args) => {
             const response = await network(...args);
-            if (String(args[0]).endsWith("tinyasr.wasm")) {
+            if (String(args[0]).endsWith(".wasm")) {
                 window.fetch = network;
                 const bytes = new Uint8Array(await response.arrayBuffer());
                 bytes[100] ^= 1;
@@ -118,7 +123,7 @@ test("voice download rejects wrong bytes and can retry", async ({ page, browserN
     await page.click("#voiceDownload");
     await expect(page.locator("#voiceDownload")).toHaveText("Retry");
     await expect(page.locator("#followVoice")).not.toBeChecked();
-    expect(await page.evaluate(async () => Boolean(await caches.match("voice/tinyasr.wasm")))).toBe(false);
+    expect(await page.evaluate(async () => Boolean(await caches.match("voice/"+voiceFiles()[0][0])))).toBe(false);
     await page.click("#voiceDownload");
     await expect(page.locator("#followVoice")).toBeChecked({ timeout: 20000 });
 });

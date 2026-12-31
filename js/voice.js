@@ -1,3 +1,13 @@
+// Validate one i8x16.relaxed_swizzle instruction without fetching or
+// executing either runtime. Both builds are single-threaded.
+function voiceFiles() {
+    const relaxed = window.WebAssembly && WebAssembly.validate(Uint8Array.of(
+        0,97,115,109,1,0,0,0, 1,6,1,96,1,123,1,123, 3,2,1,0,
+        10,11,1,9,0,32,0,32,0,253,128,2,11
+    ));
+    return [voiceInventory[relaxed ? 0 : 1], ...voiceInventory.slice(2)];
+}
+
 // Only the editor owns audio. Displays exchange script positions, never microphone data.
 function voiceControl(broadcast) {
     const el = (id) => document.getElementById(id);
@@ -7,6 +17,7 @@ function voiceControl(broadcast) {
     const status = el("voiceStatus"),
         progress = el("voiceProgress"),
         note = el("voiceNote");
+    const voiceAssets = voiceFiles();
     const total = voiceAssets.reduce((n, [, length]) => n + length, 0);
     const cacheName = "cuecue-voice-en",
         key = "IFTeleprompterVoice";

@@ -31,7 +31,7 @@ context.importScripts("worker.js");
 const send = (data) => context.onmessage({ data });
 const assets = {
     language: "en",
-    wasm: buffer("tinyasr.wasm"),
+    wasm: buffer(process.argv.includes("--relaxed") ? "tinyasr-relaxed.wasm" : "tinyasr.wasm"),
     vad: buffer("vad.bin"),
     parts: [buffer("en-00"), buffer("en-01")]
 };
