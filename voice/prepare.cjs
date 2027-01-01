@@ -38,7 +38,7 @@ if (source) {
     for (const name in bytes) fs.writeFileSync("voice/" + name, bytes[name]);
     fs.writeFileSync("voice/LICENSE-TinyASR", read("LICENSE"));
 }
-const files = [...Object.keys(pinned), "worker.js", "align.js", "capture.js"];
+const files = [...Object.keys(pinned), "worker.js", "align.js", "capture.js", "commands.js", "LICENSE-TinyASR", "LICENSE-Silero"];
 const entries = files.map((name) => {
     const bytes = fs.readFileSync("voice/" + name);
     if (bytes.length > 25 * 1024 * 1024) throw Error(name);

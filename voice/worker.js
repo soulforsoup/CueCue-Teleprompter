@@ -1,5 +1,7 @@
 "use strict";
 importScripts("align.js");
+importScripts("commands.js");
+let commands, paused, layout, pendingCommand;
 let x, models, session, pcm, tracker, language, epoch;
 let committed, unfinished, recent, base, now;
 const decoder = new TextDecoder();
@@ -23,6 +25,7 @@ function start(index, id) {
     committed = [];
     unfinished = [];
     recent = [];
+    pendingCommand = null;
     epoch = id;
     tracker.reset(index);
 }
@@ -63,18 +66,42 @@ function push(samples) {
     }
     const words = committed.concat(unfinished).slice(tracker.han ? -40 : -20);
     shorten();
-    if (!changed || !words.length) return;
+    if (!changed) {
+        if (pendingCommand && now >= pendingCommand.due) dispatchCommand(pendingCommand.text);
+        return;
+    }
+    if (!words.length) {
+        pendingCommand = null;
+        return;
+    }
     // Discard old evidence after a pause.
     let i = words.length - 1;
     while (i && words[i].start - words[i - 1].end < 1.8) i--;
+    const text = words.slice(i).map(w => (w.join ? "" : " ") + w.text).join("");
+    if (commands) {
+        const request = wakeRequest(text, tracker.han);
+        if (request !== null) {
+            // Never align command words. Give provisional destinations time to change.
+            if (!unfinished.length && request) dispatchCommand(request);
+            else if (pendingCommand?.text !== request)
+                pendingCommand = { text: request, due: now + (request ? 0.9 : 2) };
+            else if (now >= pendingCommand.due) dispatchCommand(request);
+            return;
+        }
+        pendingCommand = null;
+    }
+    if (paused) return;
     const previous = tracker.last;
-    const index = tracker.match(
-        words
-            .slice(i)
-            .map((w) => (w.join ? "" : " ") + w.text)
-            .join("")
-    );
-    if (tracker.last !== previous) postMessage({ epoch, index, heard: true });
+    const index = tracker.match(text, unfinished.length > 0);
+    if (index !== undefined || tracker.last !== previous) postMessage({ epoch, index, heard: true,
+        confident: tracker.confident, recovering: tracker.misses > 1 || tracker.pending !== null });
+}
+
+function dispatchCommand(text) {
+    pendingCommand = null;
+    postMessage({ epoch, action: navigate(text, tracker, layout) });
+    // The editor rebases the decoder, even on an ambiguous command.
+    epoch = null;
 }
 onmessage = ({ data: m }) => {
     try {
@@ -103,6 +130,9 @@ onmessage = ({ data: m }) => {
         } else {
             if (m.language) language = m.language;
             if (m.words) tracker = new Tracker(m.words, language);
+            if (m.layout) layout = m.layout;
+            commands = Boolean(m.commands && layout);
+            paused = m.paused;
             start(m.index, m.epoch);
         }
     } catch {

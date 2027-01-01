@@ -156,8 +156,17 @@ function hanTokens(raw) {
     );
 }
 
+// Limited English sound-alikes only add weak evidence. Never count one
+// as an exact word or as the anchor for a distant jump.
+function sound(word) {
+    return word.replace(/^kn/, "n").replace(/^wr/, "r").replace(/ph/g, "f")
+        .replace(/igh/g, "i").replace(/ck/g, "k").replace(/tion$/, "shun")
+        .replace(/(.)\1/g, "$1").replace(/e$/, "");
+}
 function similar(a, b) {
     if (a === b) return 2;
+    if (Math.min(a.length, b.length) >= 3 && Math.max(a.length, b.length) >= 5 &&
+        a.length !== b.length && Math.abs(a.length - b.length) <= 3 && sound(a) === sound(b)) return 0.9;
     if (Math.min(a.length, b.length) < 4 || Math.abs(a.length - b.length) > 1) return -1.6;
     // One edit, or a common spelling/pronunciation variant.
     if (a.replace(/our/g, "or").replace(/ise/, "ize") === b.replace(/our/g, "or").replace(/ise/, "ize"))
@@ -196,7 +205,13 @@ class Tracker {
                 this.script.push({ w, i });
             }
         });
+        this.phrases = new Map();
+        this.span = this.han ? 6 : 3;
         this.script.forEach(({ w }, i) => {
+            if (i + 1 >= this.span) {
+                const phrase = this.script.slice(i + 1 - this.span, i + 1).map(t => t.w).join(" ");
+                this.phrases.set(phrase, this.phrases.has(phrase) ? -1 : i);
+            }
             const key = this.key(w, this.script[i + 1]?.w);
             if (!this.index.has(key)) this.index.set(key, []);
             this.index.get(key).push(i);
@@ -212,12 +227,16 @@ class Tracker {
         this.last = "";
         this.pending = null;
         this.misses = 0;
+        this.confident = false;
+        this.partial = false;
     }
-    match(text) {
+    match(text, partial = false) {
         const limit = this.limits,
             heard = this.tokens(text).slice(-limit.heard),
             key = heard.join(" ");
-        if (!key || key === this.last) return;
+        if (!key || (key === this.last && (partial || !this.partial))) return;
+        const revised = partial && this.partial && !key.startsWith(this.last + " ");
+        this.partial = partial;
         this.last = key;
         const script = this.script,
             cursor = this.cursor;
@@ -275,7 +294,26 @@ class Tracker {
                 }
             }
         };
-        search(cursor - limit.back, cursor + limit.ahead);
+        const scale = 1 + Math.min(2, this.misses);
+        search(cursor - limit.back * scale, cursor + limit.ahead * scale);
+        // A unique suffix can identify a skip even when every word is common
+        // or the previous sentence still dominates the rolling transcript.
+        const anchor = this.phrases.get(heard.slice(-this.span).join(" "));
+        if (anchor >= 0 && (anchor > cursor + limit.near || anchor < cursor - limit.behind)) {
+            let run = 0;
+            while (run < heard.length && heard.at(-1-run) === script[anchor-run]?.w) run++;
+            const enough = this.han ? 8 : 5;
+            if (run >= enough && (!partial || run >= enough + 1 || this.pending !== null &&
+                anchor > this.pending && anchor - this.pending <= limit.step) &&
+                heard.slice(-run).filter(w => !common.has(w)).length >= 2) {
+                this.cursor = anchor;
+                this.pending = null;
+                this.misses = 0;
+                this.confident = true;
+                return script[anchor].i;
+            }
+            search(anchor - limit.heard, anchor + 1);
+        }
         if ((!best || best.far || this.misses > 1) && heard.length >= 4) {
             // Bounded recovery, seeded by rare words even in very long scripts.
             let budget = 48;
@@ -312,10 +350,12 @@ class Tracker {
             // A unique long alignment can stand on its own. Shorter ones need
             // another update continuing in the same region.
             const strong = best.exact >= limit.strong && best.score >= limit.strongScore;
-            if (!strong && (prev === null || best.i <= prev || best.i - prev > limit.step)) return;
+            if (!strong && (revised && best.exact < limit.many + 1 || prev === null || best.i <= prev || best.i - prev > limit.step)) return;
         }
         this.pending = null;
         this.misses = 0;
+        this.confident = best.exact >= limit.some && best.r === heard.length - 1 &&
+            (!runner || best.rank - runner.rank >= 1);
         this.cursor = best.i;
         return script[best.i].i;
     }

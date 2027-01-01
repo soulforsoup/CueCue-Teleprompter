@@ -133,3 +133,55 @@ test("going back to an earlier line scrolls back", () => {
     for (let now = 1; now < 6; now += 1 / 60) m.step(now);
     assert.ok(Math.abs(m.place - 120) < 2);
 });
+
+const { wakeRequest, navigate } = vm.runInNewContext(
+    fs.readFileSync(require.resolve("../voice/commands.js"), "utf8") + ";({wakeRequest,navigate})"
+);
+test("commands require the wake phrase and tolerate recognition variants", () => {
+    assert.equal(wakeRequest("go to the start"), null);
+    assert.equal(wakeRequest("Hey, QQ, go to the start!"), "go to the start");
+    assert.equal(wakeRequest("Hey CueCue, let's start over"), "lets start over");
+    assert.equal(wakeRequest("嘿 QQ，回到开头", true), "回到开头");
+});
+test("relative moves, headings, markers and phrase ambiguity", () => {
+    const t = track("welcome home on the road welcome home on the coast conclusion final remarks");
+    const layout = { paragraphs: [0, 5, 10], sections: [10], markers: [1, 4, 9] };
+    const command = text => navigate(text, t, layout);
+    t.reset(7);
+    assert.equal(command("i wanna go to the start").index, 0);
+    assert.equal(command("can we do that paragraph again").index, 5);
+    assert.equal(command("skip this section").index, 10);
+    assert.equal(command("take me to the conclusion").index, 10);
+    assert.equal(command("start from on the coast").index, 7);
+    assert.ok(command("start from welcome home").error);
+    assert.ok(command("go to marker twelve").error);
+    assert.equal(command("go to marker three").index, 9);
+    assert.equal(command("pause").playing, false);
+    assert.equal(command("continue").playing, true);
+    t.reset(11);
+    assert.equal(command("go back two paragraphs").index, 0);
+    assert.equal(command("下一段").index, undefined);
+    assert.equal(command("回到开头").index, 0);
+    assert.equal(command("继续").playing, true);
+    assert.equal(navigate("跳到年度大会", mandarin(speech), layout).index, 16);
+});
+test("unique combinations of frequent words recover without a rare anchor", () => {
+    const t = track("red ".repeat(60) + "blue ".repeat(60) + "green ".repeat(60) +
+        "red blue green red blue gold " + "gold ".repeat(100));
+    assert.equal(t.match("blue green red blue gold", true), undefined);
+    assert.equal(t.match("blue green red blue gold"), 185);
+    assert.equal(t.confident, true);
+});
+test("phonetic variants help a phrase but cannot move the cursor alone", () => {
+    const t = track("we read the night sky");
+    assert.equal(t.match("nite"), undefined);
+    assert.equal(t.match("we read the nite"), 3);
+});
+test("confident motion closes the gap faster", () => {
+    const move = confident => {
+        const m = new Motion(0, 0);
+        m.hear(50, 0, confident);
+        return m.step(0.1);
+    };
+    assert.ok(move(true) > move(false));
+});

@@ -81,6 +81,24 @@
         rebaseVoice(true);
     }
 
+    function voiceLayout() {
+        const layout = { paragraphs: [], sections: [], markers: [] };
+        let block, marker;
+        marks.forEach(({node}, i) => {
+            const el = node.parentElement;
+            const next = el.closest("p,li,h1,h2,h3,h4,h5,h6,blockquote,div");
+            if (!i || next !== block) {
+                layout.paragraphs.push(i);
+                if (next && /^H[1-6]$/.test(next.tagName)) layout.sections.push(i);
+                block = next;
+            }
+            const anchor = el.closest("a.marker");
+            if (anchor && anchor !== marker) layout.markers.push(i);
+            marker = anchor;
+        });
+        return layout;
+    }
+
     function readingAt(index) {
         const mark = marks[index], line = getCharacter(mark.node, mark.offset);
         return line.top + line.height / 2;
@@ -97,6 +115,7 @@
             else hi = mid;
         }
         editor.postMessage({voiceIndex: Math.min(lo, Math.max(0, marks.length-1)),
+            voiceLayout: initial ? voiceLayout() : undefined,
             voiceDragged: !!dragged, voiceWords: initial ? marks.map(m => m.word) : undefined}, getDomain());
     }
 
@@ -111,7 +130,7 @@
         }, 90);
     }
 
-    function followWord(i) {
+    function followWord(i, confident) {
         if (!following || voiceSeek || !play || pointer.active || !marks[i]) return;
         const center = readingAt(i);
         const style = getComputedStyle(prompt);
@@ -139,7 +158,7 @@
             voiceFrame = requestAnimationFrame(moveWithVoice);
         }
         voiceMotion.line = lineHeight;
-        voiceMotion.hear(reading, now);
+        voiceMotion.hear(reading, now, confident);
     }
 
     function positionOfReading(reading) {
@@ -1302,7 +1321,18 @@
                 }
                 return;
             }
-            if (message.voiceWord !== undefined) return followWord(message.voiceWord);
+            if (following && message.voiceJump !== undefined && marks[message.voiceJump]) {
+                clearTimeout(voiceSeek);
+                voiceSeek = 0;
+                setCurrPosStill(positionOfReading(readingAt(message.voiceJump)));
+                sendStatus(false);
+                return;
+            }
+            if (following && typeof message.voicePlay === "boolean") {
+                if (play !== message.voicePlay) setPlaying(message.voicePlay);
+                return;
+            }
+            if (message.voiceWord !== undefined) return followWord(message.voiceWord, message.confident);
             if (following && (message.request === command.incVelocity || message.request === command.decVelocity)) return;
             if (following && [command.seek, command.restart, command.fastForward, command.rewind,
                 command.anchor, command.nextAnchor, command.previousAnchor].includes(message.request))

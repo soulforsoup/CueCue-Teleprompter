@@ -13,7 +13,7 @@ class VoiceMotion {
     }
 
     // A word was recognized here. The reading pace comes from the last few seconds.
-    hear(target, now) {
+    hear(target, now, confident = true) {
         const last = this.history[this.history.length - 1];
         // A pause, a skipped part or going back says nothing about the pace.
         if (last && (now - last.now > 2.5 || target < last.target || target - last.target > VoiceMotion.SKIP * this.line))
@@ -28,6 +28,9 @@ class VoiceMotion {
             this.returning = false;
         else if (target < this.place - 1.5 * this.line)
             this.returning = true;
+        // Follow a fast, well-supported phrase more closely than a tentative match.
+        this.smooth = confident ? Math.max(0.32, 0.55 - 0.16 * this.pace / this.line) : VoiceMotion.SMOOTH;
+        this.lead = confident ? 0.8 : 0.25;
         this.target = target;
         this.heardAt = now;
     }
@@ -36,7 +39,7 @@ class VoiceMotion {
     // there isn't one. It never gets further ahead than most of a line.
     goal(now) {
         const ahead = this.pace * VoiceMotion.COAST * (1 - Math.exp(-(now - this.heardAt) / VoiceMotion.COAST));
-        return this.target + Math.min(ahead, 0.8 * this.line);
+        return this.target + Math.min(ahead, (this.lead ?? 0.8) * this.line);
     }
 
     // A critically damped spring: the speed changes gradually and it doesn't overshoot.
@@ -44,7 +47,7 @@ class VoiceMotion {
         // Browsers stop drawing hidden pages.
         const time = Math.min(Math.max(now - this.steppedAt, 0), 0.1),
             goal = this.goal(now),
-            rate = 2 / VoiceMotion.SMOOTH;
+            rate = 2 / (this.smooth || VoiceMotion.SMOOTH);
         this.steppedAt = now;
         let gap = goal - this.place;
         // Having coasted a bit too far, wait for the reader instead of going back.

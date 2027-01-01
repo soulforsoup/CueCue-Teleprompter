@@ -6,7 +6,7 @@ function voiceFiles(language) {
         0,97,115,109,1,0,0,0, 1,6,1,96,1,123,1,123, 3,2,1,0,
         10,11,1,9,0,32,0,32,0,253,128,2,11
     ));
-    // The runtime, the voice detector, the model in pieces, and three scripts.
+    // The runtime, the voice detector, the model in pieces, support scripts and license texts.
     return [voiceInventory[relaxed ? 0 : 1], ...voiceInventory.slice(2)].filter(
         ([name]) => !/^[a-z]{2}-\d/.test(name) || name.startsWith(language + "-")
     );
@@ -32,6 +32,7 @@ function voiceControl(broadcast) {
         progress = el("voiceProgress"),
         note = el("voiceNote"),
         choice = el("voiceLanguage");
+    const commands = el("voiceCommands");
     let voiceAssets, total;
     let prompting = false, // Between the start and the end of the prompter.
         afterDialog = null; // What to do once the download is over: called with whether it's installed.
@@ -55,6 +56,12 @@ function voiceControl(broadcast) {
                 localStorage.setItem(key, enabled ? "on" : "off");
             } catch {}
     }
+    commands.disabled = !supported;
+    commands.checked = supported && dataManager.getItem("CueCueCommands") === "on";
+    commands.onchange = () => {
+        try { localStorage.setItem("CueCueCommands", commands.checked ? "on" : "off"); } catch {}
+        if (live) sync(live);
+    };
     toggle.disabled = !supported;
     if (!supported) el("voiceUnsupported").hidden = false;
     set(Boolean(supported && dataManager.getItem(key) === "on"), false);
@@ -161,7 +168,7 @@ function voiceControl(broadcast) {
             }
             buffers.push(bytes);
         }
-        return buffers.slice(0, -3);
+        return buffers.filter((_, i) => /^(?:tinyasr.*\.wasm|vad\.bin|[a-z]{2}-\d+)$/.test(files[i][0]));
     }
     function show(n) {
         progress.value = n / total;
@@ -246,19 +253,21 @@ function voiceControl(broadcast) {
         s.epoch++;
         clearTimeout(s.lost);
         s.lost = null;
-        s.stream.getAudioTracks()[0].enabled = s.playing;
-        label(s.playing ? "Listening" : "Voice paused");
+        const listening = s.playing || commands.checked;
+        s.stream.getAudioTracks()[0].enabled = listening;
+        label(s.playing ? "Listening" : listening ? "Voice paused · Mic on for commands" : "Voice paused");
         const words = s.sent ? undefined : s.words;
-        s.worker.postMessage({ words, language: words && voiceCode(s.language, words), index: s.index, epoch: s.epoch });
+        s.worker.postMessage({ words, layout: words && s.layout, commands: commands.checked,
+            paused: !s.playing, language: words && voiceCode(s.language, words), index: s.index, epoch: s.epoch });
         s.sent = true;
         // Each acknowledged 100 ms chunk grants one more capture slot.
-        s.capture.port.postMessage({ reset: true, credit: s.playing ? 12 : 0, epoch: s.epoch });
+        s.capture.port.postMessage({ reset: true, credit: listening ? 12 : 0, epoch: s.epoch });
     }
     // "from" is the session in the other language, whose microphone and place in the script go on.
     async function start(from) {
         if (!toggle.checked) return;
         toggle.disabled = choice.disabled = true;
-        const s = (live = { epoch: 0, playing: from?.playing ?? true, index: from?.index ?? 0, language: choice.value, words: from?.words });
+        const s = (live = { epoch: 0, playing: from?.playing ?? true, index: from?.index ?? 0, language: choice.value, words: from?.words, layout: from?.layout });
         showMode();
         status.hidden = false;
         label("Starting microphone");
@@ -308,16 +317,32 @@ function voiceControl(broadcast) {
                     if (!s.words) broadcast({ voiceOn: true });
                     sync(s);
                 }
-                if (data.epoch !== s.epoch || !s.playing) return;
-                if (data.ack) s.capture.port.postMessage({ epoch: s.epoch });
+                if (data.epoch !== s.epoch) return;
+                if (data.ack) return s.capture.port.postMessage({ epoch: s.epoch });
+                if (data.action && commands.checked) {
+                    const { index, playing, error } = data.action;
+                    if (index !== undefined) {
+                        s.index = index;
+                        broadcast({ voiceJump: index });
+                    }
+                    if (playing !== undefined && playing !== s.playing) {
+                        s.playing = playing;
+                        broadcast({ voicePlay: playing });
+                    }
+                    sync(s);
+                    if (error) label(error + (s.playing ? "" : " · Paused · Mic on"));
+                    return;
+                }
+                if (!s.playing) return;
                 if (data.index !== undefined) {
                     clearTimeout(s.lost);
                     s.lost = null;
-                    label("Listening");
+                    label("Listening · Locked");
                     s.index = data.index;
-                    broadcast({ voiceWord: s.index });
-                } else if (data.heard && !s.lost) {
-                    s.lost = setTimeout(() => label("Read a few script words"), 2600);
+                    broadcast({ voiceWord: s.index, confident: data.confident });
+                } else if (data.heard) {
+                    label(data.recovering ? "Listening · Recovering" : "Listening · Uncertain");
+                    if (!s.lost) s.lost = setTimeout(() => label("Read a few script words"), 2600);
                 }
             };
             s.worker.postMessage({ wasm, vad, parts, language: s.language }, [wasm, vad, ...parts]);
@@ -343,6 +368,7 @@ function voiceControl(broadcast) {
         }
         if (message.voiceWords) {
             s.words = message.voiceWords;
+            s.layout = message.voiceLayout;
             s.sent = false;
         }
         if (message.voiceIndex !== undefined) s.index = message.voiceIndex;
@@ -372,7 +398,7 @@ function voiceControl(broadcast) {
             stream.getAudioTracks()[0].onended = null;
             s.stream = null;
             stop();
-            start({ stream, words: s.words, index: s.index, playing: s.playing });
+            start({ stream, words: s.words, layout: s.layout, index: s.index, playing: s.playing });
             live.asked = true;
         };
         setLanguage(language);

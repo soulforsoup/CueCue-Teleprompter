@@ -26,6 +26,29 @@ Start prompting and allow the microphone. Wait for **Listening** before reading.
 
 Speech recognition runs on the presenting device. CueCue keeps a short working buffer in memory, never saves the recording or transcript, and stops the microphone when you leave prompting. It cannot identify individual speakers, so anyone who reads the script aloud near the microphone moves it. One language works at a time. Use a close microphone and rehearse in the actual room, especially on slower devices.
 
+### Hands-free navigation
+
+Under **Scrolling**, enable **Voice commands** as well as **Follow my voice**. Commands are off by default. When enabled, **the microphone stays on during pauses** so you can resume hands-free. Exit prompting or switch to Speed to stop capture. Anyone near the mic can issue a command. Leave the option off when reading a script that contains the wake phrase.
+
+Say “Hey CueCue” and the instruction together, then pause briefly. For example, “Hey CueCue, I wanna go to the start.”
+
+| After “Hey CueCue” | After “嘿 QQ” | Result |
+|---|---|---|
+| Go to the start / Let's start over | 回到开头 | First word |
+| Go back two paragraphs | 上两段 | Two paragraphs back |
+| Take that again | 再来一次 | Current paragraph |
+| Skip this section | 下一节 | Next heading |
+| Go to marker three | 跳到标记三 | Third marked passage in reading order |
+| Go to the conclusion | 跳到结论 | Heading, marker text or unique wording |
+| Start from the biggest challenge | 从最大的挑战开始 | Find those words |
+| Pause / Continue | 暂停 / 继续 | Pause or resume |
+
+Use the editor’s heading styles to name sections. If a phrase occurs more than once, try a longer phrase. A jump during a pause leaves the script paused. Commands use local phrase rules and can be misheard. They do not interpret arbitrary paraphrases.
+
+While reading, **Locked** means the matcher found your place. **Uncertain** and **Recovering** mean it needs more evidence. Read a distinctive phrase anywhere in the script to help it find you again. No wake phrase is needed for normal reading.
+
+The first install or an update needs the site files, which can also be served on localhost. After updating, use **Download & Enable** again if prompted. Already verified model pieces are reused. Voice features work offline after installation.
+
 ## Your scripts
 
 Scripts save as you type, in your browser's storage on your device. Nothing is uploaded. Clearing the browser's data deletes them, and Safari may do so if you don't use the site for 7 days, so download a copy of the ones you want to keep. CueCue shows which ones you haven't downloaded. Earlier versions of each script are kept in the browser too, under the clock button.
@@ -85,6 +108,8 @@ These are included in this repository, minified and unmodified. Their full sourc
 | [TinyMCE](https://www.tiny.cloud/) 8.12.0 | Text editor | GPL 2 or later | [tinymce/tinymce](https://github.com/tinymce/tinymce/tree/8.12.0) |
 | [KaTeX](https://katex.org/) 0.19.4 | Equations | MIT | [KaTeX/KaTeX](https://github.com/KaTeX/KaTeX/tree/v0.19.4) |
 | [Mammoth](https://github.com/mwilliamson/mammoth.js) 1.13.1 | Word documents | BSD 2-Clause | [mwilliamson/mammoth.js](https://github.com/mwilliamson/mammoth.js/tree/1.13.1) |
+
+The offline voice package includes [TinyASR](https://github.com/dkaraush/tinyasr) ([Apache 2.0](voice/LICENSE-TinyASR)) and [Silero VAD](https://github.com/snakers4/silero-vad) ([MIT](voice/LICENSE-Silero)). See [speech engine credits and revision](voice/README.md).
 
 ## Credits and license
 
