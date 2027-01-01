@@ -61,3 +61,82 @@ test("real offline TinyASR follows a simulated microphone", async ({ page, conte
     await page.locator("#closeIt").evaluate((b) => b.click());
     await expect(page.locator("#voiceStatus")).toBeHidden();
 });
+
+// The controls hide by themselves.
+async function press(page, button) {
+    await expect(page.locator(button)).toBeEnabled();
+    await page.locator(button).evaluate((b) => b.click());
+}
+
+test("the controls switch between speed, voice and languages while prompting", async ({ page }) => {
+    test.setTimeout(90000);
+    await open(page, [{ name: "Speech", data: speech }]);
+    await page.evaluate(() => {
+        const get = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+        window.microphones = 0;
+        navigator.mediaDevices.getUserMedia = (options) => {
+            microphones++;
+            return get(options).then((stream) => (window.micTrack = stream.getAudioTracks()[0]) && stream);
+        };
+    });
+    await page.click("#promptIt");
+    const frame = page.frameLocator("#teleprompterframe");
+    await expect(page.locator("#prompterTime")).toHaveText(/^\d+:\d\d$/, { timeout: 15000 });
+    await expect(page.locator("#useSpeed")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#spokenLanguage")).toBeHidden();
+
+    // Not installed yet: it keeps scrolling at its speed if the download is refused.
+    await press(page, "#useVoice");
+    await expect(page.locator("#voiceDialog")).toContainText("English speech engine");
+    await page.click("#voiceCancel");
+    await expect(page.locator("#useSpeed")).toHaveAttribute("aria-pressed", "true");
+    const y = await position(frame);
+    await expect.poll(() => position(frame)).toBeLessThan(y - 5);
+    expect(await page.evaluate(() => microphones)).toBe(0);
+
+    await press(page, "#useVoice");
+    await page.click("#voiceDownload");
+    await expect(page.locator("#voiceStatus")).toContainText("Listening", { timeout: 20000 });
+    await expect(page.locator("#useVoice")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#slower")).toBeHidden();
+    await expect.poll(() => page.workers()[0].evaluate(() => language)).toBe("en");
+
+    // Refusing the other language's download keeps following in this one.
+    await press(page, "#speakMandarin");
+    await expect(page.locator("#voiceDialog")).toContainText("Mandarin speech engine");
+    await page.click("#voiceCancel");
+    await expect(page.locator("#speakEnglish")).toHaveAttribute("aria-pressed", "true");
+    await expect(page.locator("#voiceStatus")).toContainText(/Listening|Read/);
+
+    await press(page, "#speakMandarin");
+    await page.click("#voiceDownload");
+    await expect(page.locator("#speakMandarin")).toHaveAttribute("aria-pressed", "true", { timeout: 20000 });
+    await expect(page.locator("#voiceStatus")).toContainText("Listening", { timeout: 20000 });
+    await expect.poll(() => page.workers().at(-1).evaluate(() => language)).toBe("zh-Hans");
+    expect(page.workers().length).toBe(1);
+
+    await press(page, "#speakEnglish");
+    await expect(page.locator("#voiceStatus")).toContainText("Listening", { timeout: 20000 });
+    // It asked for the microphone once, and it's still on.
+    expect(await page.evaluate(() => [microphones, micTrack.readyState])).toEqual([1, "live"]);
+
+    await press(page, "#useSpeed");
+    await expect(page.locator("#prompterTime")).toHaveText(/^\d+:\d\d$/);
+    expect(await page.evaluate(() => micTrack.readyState)).toBe("ended");
+    const before = await position(frame);
+    await expect.poll(() => position(frame)).toBeLessThan(before - 5);
+});
+
+test("switching to voice halfway follows from there", async ({ page }) => {
+    test.setTimeout(60000);
+    await open(page, [{ name: "Speech", data: speech }]);
+    await install(page);
+    await page.click("#followVoice"); // Off, but installed.
+    await page.click("#promptIt");
+    const frame = page.frameLocator("#teleprompterframe");
+    await expect(page.locator("#prompterTime")).toHaveText(/^\d+:\d\d$/, { timeout: 15000 });
+    await press(page, "#useVoice");
+    await expect(page.locator("#voiceStatus")).toContainText("Listening", { timeout: 15000 });
+    await expect.poll(() => page.workers()[0].evaluate(() => tracker.cursor), { timeout: 20000 }).toBeGreaterThanOrEqual(23);
+    await expect(frame.locator(".prompt")).toBeVisible();
+});

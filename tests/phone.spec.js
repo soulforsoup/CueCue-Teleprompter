@@ -62,6 +62,13 @@ test("everything fits and is large enough to tap", async ({ page }) => {
 	await page.click("#historyDialog [data-close]");
 	await prompt(page);
 	await expectToFit(page);
+	// With both switches, and without the speed.
+	await page.evaluate(() => {
+		document.getElementById("spokenLanguage").hidden = false;
+		for (const id of ["slower", "faster", "prompterTime"])
+			document.getElementById(id).hidden = true;
+	});
+	await expectToFit(page);
 });
 
 test("makes room for a keyboard that covers the page", async ({ page }) => {
