@@ -140,3 +140,51 @@ test("switching to voice halfway follows from there", async ({ page }) => {
     await expect.poll(() => page.workers()[0].evaluate(() => tracker.cursor), { timeout: 20000 }).toBeGreaterThanOrEqual(23);
     await expect(frame.locator(".prompt")).toBeVisible();
 });
+
+test("offline commands seek by heading and marker, pause, and resume", async ({ page, context }) => {
+    test.setTimeout(60000);
+    const data = speech + '<h2>Closing remarks</h2><p>Our <a class="marker" id="z">final message</a></p>' + speech;
+    await open(page, [{ name: "Navigation", data }]);
+    await page.evaluate(() => navigator.serviceWorker.ready);
+    await install(page);
+    await expect(page.locator("#voiceCommands")).not.toBeChecked();
+    await page.check("#voiceCommands");
+    await context.setOffline(true);
+    await page.reload();
+    await ready(page);
+    await expect(page.locator("#voiceCommands")).toBeChecked();
+    await page.click("#promptIt");
+    const status = page.locator("#voiceStatus");
+    await expect(status).toContainText("Listening", { timeout: 15000 });
+    const worker = page.workers()[0];
+    const frame = page.frameLocator("#teleprompterframe");
+    const licenses = await page.evaluate(async () => Promise.all(
+        ["TinyASR", "Silero"].map(async name => (await fetch("voice/LICENSE-" + name)).text())
+    ));
+    expect(licenses[0]).toContain("Apache License");
+    expect(licenses[1]).toContain("Silero Team");
+    const requests = [];
+    context.on("request", r => requests.push(r.url()));
+    // Keep capture, worker, and UI real. Substitute deterministic ASR events.
+    await worker.evaluate(() => {
+        self.queue = [];
+        feed = () => queue.splice(0);
+    });
+    const speak = text => worker.evaluate(t => {
+        queue.push({ type: "commit", words: [{ text: t, start: now, end: now + 0.1 }] });
+    }, text);
+    const initial = await position(frame);
+    await speak("Hey QQ, pause");
+    await expect(status).toContainText("Mic on");
+    await speak("Hey Cue Cue, go to the closing remarks");
+    await expect.poll(() => position(frame)).toBeLessThan(initial - 500);
+    await speak("Hey QQ, go to marker one");
+    await expect.poll(() => worker.evaluate(() => tracker.script[tracker.cursor].w)).toBe("final");
+    await speak("Hey CueCue, I wanna go to the start");
+    await expect.poll(() => worker.evaluate(() => tracker.cursor)).toBe(0);
+    await expect.poll(() => position(frame)).toBeGreaterThan(initial - 100);
+    await speak("Hey QQ, continue");
+    await expect(status).toContainText("Listening");
+    await expect.poll(() => worker.evaluate(() => paused)).toBe(false);
+    expect(requests).toEqual([]);
+});

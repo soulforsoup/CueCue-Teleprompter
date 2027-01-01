@@ -42,17 +42,32 @@ const voiceInventory = [
     ],
     [
         "worker.js",
-        4327,
-        "d935fe5edb16d632fd54470fe733f516587bc9563977af527dda52094ad8cb9e"
+        5636,
+        "66b68b3d988c36ec25b3744ab975cd0515377f302e3803a0acdb5575f6851b25"
     ],
     [
         "align.js",
-        13070,
-        "272d5cef93a60ff2d90c723c2faf783f8a60522d2b3b9762b8c9cc21f180e80f"
+        15396,
+        "8a2a4e817a1fd57ea8f2e4ad830ab0962326b6bb26f1d6924a7adf4bdec99719"
     ],
     [
         "capture.js",
         1778,
         "9c16cbbff9ea7001a7919cf942329ff5e7dd3c2174f18a9829fdaa4ec37fa0cd"
+    ],
+    [
+        "commands.js",
+        4137,
+        "80499e315ec7e0e1a882639d599a8c0b9c64ed6d7ff446c680595eb1ad543bb1"
+    ],
+    [
+        "LICENSE-TinyASR",
+        11358,
+        "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+    ],
+    [
+        "LICENSE-Silero",
+        1075,
+        "2e63e9a38b6e8fc0c7bc37ce174caca1862870856c6daf5697cfb785e925520b"
     ]
 ];
