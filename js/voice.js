@@ -33,6 +33,8 @@ function voiceControl(broadcast) {
         note = el("voiceNote"),
         choice = el("voiceLanguage");
     let voiceAssets, total;
+    let prompting = false, // Between the start and the end of the prompter.
+        afterDialog = null; // What to do once the download is over: called with whether it's installed.
     const cacheName = "cuecue-voice-en",
         key = "IFTeleprompterVoice",
         languageKey = "IFTeleprompterVoiceLanguage";
@@ -65,11 +67,14 @@ function voiceControl(broadcast) {
     }
     setLanguage(dataManager.getItem(languageKey));
     choice.disabled = !supported;
-    choice.onchange = () => {
-        setLanguage(choice.value);
+    function keepLanguage() {
         try {
             localStorage.setItem(languageKey, choice.value);
         } catch {}
+    }
+    choice.onchange = () => {
+        setLanguage(choice.value);
+        keepLanguage();
         // The other language may need its own download.
         if (toggle.checked) {
             set(false);
@@ -78,12 +83,43 @@ function voiceControl(broadcast) {
         }
     };
 
+    // The switches over the script. They only show what's happening: see start and stop.
+    function showMode() {
+        const on = Boolean(live);
+        el("useSpeed").setAttribute("aria-pressed", !on);
+        el("useVoice").setAttribute("aria-pressed", on);
+        el("useVoice").disabled = !supported;
+        el("spokenLanguage").hidden = !on;
+        el("slower").hidden = el("faster").hidden = el("prompterTime").hidden = on;
+        for (const option of el("spokenLanguage").children) {
+            option.setAttribute("aria-pressed", on && option.dataset.language === live.language);
+            // The same microphone is used for the other language, once it's allowed.
+            option.disabled = !live?.stream;
+        }
+    }
+
+    // A quick look, without reading them. They're verified when they are used.
+    async function installed() {
+        const files = voiceAssets;
+        const cache = await caches.open(cacheName);
+        const found = await Promise.all(files.map(([name]) => cache.match(url(name))));
+        return found.every(Boolean);
+    }
+    function askToInstall(after) {
+        afterDialog = after;
+        button.textContent = "Download & Enable";
+        note.textContent = "";
+        progress.hidden = true;
+        if (!dialog.open) dialog.showModal();
+    }
+
     // Read and hash cached bytes as well. Only an explicit install may use the network.
     async function assets(signal) {
+        const files = voiceAssets; // Before waiting: the choice may change.
         const cache = await caches.open(cacheName),
             buffers = [];
         let complete = 0;
-        for (const [name, size, hash] of voiceAssets) {
+        for (const [name, size, hash] of files) {
             const path = url(name);
             async function valid(bytes) {
                 if (bytes?.byteLength !== size) return false;
@@ -139,21 +175,21 @@ function voiceControl(broadcast) {
             await assets();
             set(true);
         } catch {
-            button.textContent = "Download & Enable";
-            note.textContent = "";
-            progress.hidden = true;
-            dialog.showModal();
+            askToInstall(null);
         } finally {
             toggle.disabled = choice.disabled = false;
         }
     };
-    function cancel() {
+    function cancel(done) {
         download?.abort();
         download = null;
         button.disabled = false;
         dialog.close();
+        const after = afterDialog;
+        afterDialog = null;
+        after?.(done === true);
     }
-    dialog.oncancel = el("voiceCancel").onclick = cancel;
+    dialog.oncancel = el("voiceCancel").onclick = () => cancel();
     button.onclick = async () => {
         const controller = (download = new AbortController());
         button.disabled = true;
@@ -163,7 +199,7 @@ function voiceControl(broadcast) {
             await assets(controller.signal);
             if (download !== controller) return;
             set(true);
-            cancel();
+            cancel(true);
         } catch {
             if (download !== controller) return;
             controller.abort();
@@ -177,8 +213,7 @@ function voiceControl(broadcast) {
         const s = live;
         live = null;
         status.hidden = true;
-        el("slower").disabled = el("faster").disabled = false;
-        el("prompterTime").hidden = false;
+        showMode();
         if (!s) return;
         toggle.disabled = choice.disabled = false;
         clearTimeout(s.lost);
@@ -219,13 +254,14 @@ function voiceControl(broadcast) {
         // Each acknowledged 100 ms chunk grants one more capture slot.
         s.capture.port.postMessage({ reset: true, credit: s.playing ? 12 : 0, epoch: s.epoch });
     }
-    async function start() {
+    // "from" is the session in the other language, whose microphone and place in the script go on.
+    async function start(from) {
         if (!toggle.checked) return;
         toggle.disabled = choice.disabled = true;
-        const s = (live = { epoch: 0, playing: true, index: 0, language: choice.value });
+        const s = (live = { epoch: 0, playing: from?.playing ?? true, index: from?.index ?? 0, language: choice.value, words: from?.words });
+        showMode();
         status.hidden = false;
         label("Starting microphone");
-        el("slower").disabled = el("faster").disabled = el("prompterTime").hidden = true;
         const fail = () => {
             if (live === s) fallback("Voice unavailable");
         };
@@ -233,7 +269,7 @@ function voiceControl(broadcast) {
             s.context = new AudioContext();
             const resumed = s.context.resume();
             resumed.catch(fail);
-            const stream = await navigator.mediaDevices.getUserMedia({
+            const stream = from?.stream || await navigator.mediaDevices.getUserMedia({
                 audio: {
                     channelCount: 1,
                     echoCancellation: false,
@@ -243,6 +279,7 @@ function voiceControl(broadcast) {
             });
             if (live !== s) return stream.getTracks().forEach((t) => t.stop());
             s.stream = stream;
+            showMode();
             stream.getAudioTracks()[0].onended = fail;
             label("Loading " + voiceLanguages[s.language]);
             s.watch = setTimeout(fail, 30000);
@@ -267,6 +304,8 @@ function voiceControl(broadcast) {
                 if (data.ready) {
                     clearTimeout(s.watch);
                     s.ready = true;
+                    // Switched on while prompting: it scrolled at its speed until now.
+                    if (!s.words) broadcast({ voiceOn: true });
                     sync(s);
                 }
                 if (data.epoch !== s.epoch || !s.playing) return;
@@ -283,7 +322,10 @@ function voiceControl(broadcast) {
             };
             s.worker.postMessage({ wasm, vad, parts, language: s.language }, [wasm, vad, ...parts]);
         } catch (err) {
-            if (s === live)
+            if (s === live && err.message === "missing" && prompting && dialog.open === false && s.asked) {
+                fallback();
+                askToInstall((done) => done && prompting && start());
+            } else if (s === live)
                 fallback(
                     err.name === "NotAllowedError"
                         ? "Allow microphone access to follow voice"
@@ -309,5 +351,45 @@ function voiceControl(broadcast) {
         else if (message.voiceIndex === undefined) return;
         sync(s);
     }
-    return { start, stop, update };
+    async function useVoice() {
+        if (live || !supported) return;
+        if (!(await installed())) return askToInstall((done) => done && prompting && !live && start());
+        if (live || !prompting) return;
+        set(true);
+        start();
+        live.asked = true;
+    }
+    function useSpeed() {
+        if (live) fallback();
+    }
+    async function speak(language) {
+        const s = live;
+        if (!s?.stream || s.language === language) return;
+        const change = () => {
+            keepLanguage();
+            if (live !== s) return;
+            const stream = s.stream;
+            stream.getAudioTracks()[0].onended = null;
+            s.stream = null;
+            stop();
+            start({ stream, words: s.words, index: s.index, playing: s.playing });
+            live.asked = true;
+        };
+        setLanguage(language);
+        if (await installed()) change();
+        // Meanwhile it keeps following in the language it has.
+        else askToInstall((done) => (done ? change() : setLanguage(s.language)));
+    }
+    return {
+        start() {
+            prompting = true;
+            start();
+            showMode();
+        },
+        stop() {
+            prompting = false;
+            stop();
+        },
+        update, useSpeed, useVoice, speak
+    };
 }

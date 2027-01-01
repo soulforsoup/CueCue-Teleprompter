@@ -1291,6 +1291,17 @@
                 resumeAnimation();
                 return;
             }
+            if (message.voiceOn) {
+                if (!following && ready) {
+                    setCurrPosStill();
+                    following = true;
+                    startMoving();
+                    indexVoice();
+                    resumeAnimation();
+                    sendStatus(false);
+                }
+                return;
+            }
             if (message.voiceWord !== undefined) return followWord(message.voiceWord);
             if (following && (message.request === command.incVelocity || message.request === command.decVelocity)) return;
             if (following && [command.seek, command.restart, command.fastForward, command.rewind,

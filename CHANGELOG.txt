@@ -2,6 +2,7 @@ CHANGELOG
 
 CueCue (changes to Imaginary Teleprompter made from 28.12.2026)
 > Voice following scrolls continuously at the reader's pace, instead of stopping after every few words.
+> The controls over the script switch between speed and voice, and between English and Mandarin.
 > Voice following in Mandarin, for scripts in Simplified or Traditional characters.
 > Version history: earlier versions of each script can be read, restored or copied.
 > New visitors start with a draft they can edit, instead of the read-only guide. The guide is in the "Scripts" list.

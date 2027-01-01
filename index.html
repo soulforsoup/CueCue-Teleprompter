@@ -224,6 +224,16 @@
 	</div>
 	<div id="prompterControls" role="toolbar" aria-label="Prompter controls" hidden>
 		<div id="prompterProgress" role="slider" tabindex="0" title="Click or drag to move through the script" aria-label="Position in the script" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><span></span></div>
+		<div id="prompterMode">
+			<div class="segments" role="group" aria-label="What moves the script">
+				<button type="button" id="useSpeed" class="control" title="Scroll at a steady speed" aria-pressed="true">Speed</button>
+				<button type="button" id="useVoice" class="control" title="Follow my voice" aria-pressed="false">Voice</button>
+			</div>
+			<div class="segments" id="spokenLanguage" role="group" aria-label="Spoken language" hidden>
+				<button type="button" id="speakEnglish" class="control" data-language="en" title="English" aria-label="English" aria-pressed="true">EN</button>
+				<button type="button" id="speakMandarin" class="control" data-language="zh" title="Mandarin" aria-label="Mandarin" aria-pressed="false">中文</button>
+			</div>
+		</div>
 		<button type="button" id="restart" class="control" title="Back to the start" aria-label="Back to the start"><svg class="icon" aria-hidden="true"><use href="#icon-restart"/></svg></button>
 		<button type="button" id="slower" class="control" title="Slower (Up)" aria-label="Slower"><svg class="icon" aria-hidden="true"><use href="#icon-minus"/></svg></button>
 		<button type="button" id="playPause" class="control" title="Pause or resume (Space)" aria-label="Pause"><svg class="icon" aria-hidden="true"><use href="#icon-pause"/></svg></button>

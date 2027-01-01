@@ -843,6 +843,29 @@ fieldset.setting {
 	padding: 0 14px;
 }
 
+/* Speed or voice, and the language of the voice. */
+#prompterMode {
+	display: flex;
+	gap: 8px;
+	margin-right: 6px;
+}
+
+.segments {
+	display: flex;
+	border-radius: 10px;
+	background: rgba(255,255,255,0.1);
+}
+
+.segments .control {
+	padding: 0 12px;
+	color: #CFCBDB;
+}
+
+.segments .control[aria-pressed="true"] {
+	background: #FFE34D;
+	color: #1B1A21;
+}
+
 #playPause {
 	background: #FFF;
 	color: #1B1A21;
@@ -1303,6 +1326,22 @@ dialog input[type="text"] {
 
 	#prompterControls {
 		bottom: max(6px, env(safe-area-inset-bottom));
+	}
+}
+
+/* Not enough room for everything in one row. */
+@media (max-width: 760px) and (orientation: portrait) {
+	#prompterControls {
+		flex-wrap: wrap;
+		justify-content: center;
+		width: max-content;
+		row-gap: 6px;
+	}
+
+	#prompterMode {
+		flex-basis: 100%;
+		justify-content: center;
+		margin-right: 0;
 	}
 }
 

@@ -538,6 +538,14 @@
         $id("closeIt").onclick = stopPrompting;
         $id("updateIt").onclick = updatePrompter;
         initProgress();
+        [["useSpeed", function() { voice.useSpeed(); }], ["useVoice", function() { voice.useVoice(); }],
+            ["speakEnglish", function() { voice.speak("en"); }], ["speakMandarin", function() { voice.speak("zh"); }]].forEach(function(choice) {
+            $id(choice[0]).onclick = function() {
+                if (inFrame)
+                    focusPrompter();
+                choice[1]();
+            };
+        });
         [["slower", command.decVelocity], ["playPause", command.togglePlay], ["faster", command.incVelocity],
             ["restart", command.restart], ["smallerText", command.decFont], ["largerText", command.incFont]].forEach(function(control) {
             $id(control[0]).onclick = function() {
