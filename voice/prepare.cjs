@@ -12,20 +12,27 @@ const pinned = {
     "tinyasr.wasm": "feaf674f85b66ff80243397f3c10f103d5eef92ffae277490601ea45af2eb0e7",
     "vad.bin": "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31",
     "en-00": "d667db824476cc3098dfa64db694f789c046f571908b1fd519354dbe34fc813c",
-    "en-01": "7c26aacbf9f27afeedfbf44df7898c3f573cd105d2d100b63e8090af7a88c4dd"
+    "en-01": "7c26aacbf9f27afeedfbf44df7898c3f573cd105d2d100b63e8090af7a88c4dd",
+    "zh-00": "2e80b7f77ccdd00b049e23899f65684594222f38d8fc8e67d48550baedf4cf4e",
+    "zh-01": "b681a014c2e3e81fca27f492c3d8d5eb0fa984f7a3b191d05eb2ab9438de579c",
+    "zh-02": "9d921875dc0090e1eb3f60d1a87cd2a35bd191d43977d749aad32ed9153f1818"
 };
 if (source) {
     const head = require("node:child_process").execFileSync("git", ["-C", source, "rev-parse", "HEAD"]);
     if (head.toString().trim() !== revision) throw Error("Expected TinyASR " + revision);
     const read = (name) => fs.readFileSync(path.join(source, name));
-    const model = gunzipSync(read("models/en-ru-uk.tzf.gz"));
+    const english = gunzipSync(read("models/en-ru-uk.tzf.gz"));
+    const mandarin = gunzipSync(read("models/zh.tzf.gz"));
     const split = 20 * 1024 * 1024;
     const bytes = {
         "tinyasr-relaxed.wasm": read("web/tinyasr-relaxed.wasm"),
         "tinyasr.wasm": read("web/tinyasr.wasm"),
         "vad.bin": gunzipSync(read("models/silero_vad.onnx.gz")),
-        "en-00": model.subarray(0, split),
-        "en-01": model.subarray(split)
+        "en-00": english.subarray(0, split),
+        "en-01": english.subarray(split),
+        "zh-00": mandarin.subarray(0, split),
+        "zh-01": mandarin.subarray(split, 2 * split),
+        "zh-02": mandarin.subarray(2 * split)
     };
     for (const name in bytes) if (sha(bytes[name]) !== pinned[name]) throw Error("Mismatch in " + name);
     for (const name in bytes) fs.writeFileSync("voice/" + name, bytes[name]);

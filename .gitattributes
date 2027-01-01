@@ -1,4 +1,5 @@
 voice/en-* binary
+voice/zh-* binary
 voice/*.bin binary
 voice/*.wasm binary
 voice/*.js text eol=lf

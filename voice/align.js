@@ -1,4 +1,4 @@
-// English normalization. Each expanded token still points to its original screen word.
+// Normalization for English and Mandarin. Each expanded token still points to its original screen word.
 const small =
     "zero one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen".split(
         " "
@@ -107,6 +107,55 @@ function tokens(raw) {
         .filter((w) => w && !/^(um+|uh+|erm+|ah+|lah|leh|lor)$/.test(w));
 }
 
+// Mandarin is matched character by character. Characters that sound the same and that recognizers
+// mix up, and the two ways to write numbers, count as equal. Traditional numerals too.
+const hanAliases = new Map(
+    [..."她他它他牠他妳你地的得的再在做作两二兩二〇零萬万億亿點点臺台裏里裡里"].reduce(
+        (pairs, c, i, all) => (i % 2 ? pairs : pairs.concat([[c, all[i + 1]]])),
+        []
+    )
+);
+const hanDigits = "零一二三四五六七八九";
+function hanNumber(n) {
+    for (const [unit, name] of [
+        [1e8, "亿"],
+        [1e4, "万"],
+        [1000, "千"],
+        [100, "百"],
+        [10, "十"]
+    ]) {
+        if (n >= unit) {
+            const rest = n % unit,
+                count = Math.floor(n / unit);
+            return (
+                (unit === 10 && count === 1 ? "" : hanNumber(count)) +
+                name +
+                (rest ? (rest < unit / 10 ? "零" : "") + hanNumber(rest) : "")
+            );
+        }
+    }
+    return hanDigits[n];
+}
+function hanTokens(raw) {
+    const s = raw
+        .normalize("NFKC")
+        .replace(/(\d),(?=\d)/g, "$1")
+        .replace(/(\d+(?:\.\d+)?)%/g, "百分之$1")
+        .replace(/\d{1,12}(?:\.\d+)?/g, (m) => {
+            const [whole, part] = m.split(".");
+            const digits = (d) => [...d].map((c) => hanDigits[c]).join("");
+            // Years are read digit by digit.
+            return (/^(19|20)\d\d$/.test(m) ? digits(m) : hanNumber(+whole)) + (part ? "点" + digits(part) : "");
+        });
+    return (s.match(/\p{Script=Han}|[^\s\p{Script=Han}]+/gu) || []).flatMap((part) =>
+        /\p{Script=Han}/u.test(part)
+            ? /[嗯啊呃哦]/.test(part)
+                ? []
+                : [hanAliases.get(part) || part]
+            : tokens(part)
+    );
+}
+
 function similar(a, b) {
     if (a === b) return 2;
     if (Math.min(a.length, b.length) < 4 || Math.abs(a.length - b.length) > 1) return -1.6;
@@ -119,26 +168,44 @@ function similar(a, b) {
     return a.slice(i + Number(a.length === b.length)) === b.slice(i + 1) ? 1 : -1.6;
 }
 
-const common = new Set("a an and are as at be by for from i in is it of on or that the this to we will with you".split(" "));
+// A character says less than a word, so Mandarin needs more of them as evidence.
+const limits = {
+    en: { heard: 16, back: 32, ahead: 30, near: 12, behind: 2, close: 6, tail: 3, lag: 2, drift: 0.12,
+        few: 2, some: 3, many: 4, score: 4, farScore: 8, strong: 7, strongScore: 13, step: 5, support: 1, seeds: 6 },
+    zh: { heard: 28, back: 56, ahead: 52, near: 20, behind: 4, close: 10, tail: 5, lag: 1.2, drift: 0.07,
+        few: 3, some: 4, many: 7, score: 5, farScore: 13, strong: 11, strongScore: 20, step: 10, support: 2, seeds: 10 }
+};
+
+const common = new Set("的 了 是 在 我 你 他 们 們 这 這 那 有 不 也 就 和 一 个 個 a an and are as at be by for from i in is it of on or that the this to we will with you".split(" "));
 
 // Allow up to two unfinished words at the end of a partial. Track exact hits
 // separately so a run of approximate spellings cannot authorize a jump.
 class Tracker {
-    constructor(words) {
+    constructor(words, language = "en") {
+        this.han = language.startsWith("zh");
+        this.limits = limits[this.han ? "zh" : "en"];
+        this.tokens = this.han ? hanTokens : tokens;
         this.script = [];
         this.index = new Map();
         this.starts = [];
         const normalized = new Map();
         words.forEach((word, i) => {
             this.starts.push(this.script.length);
-            if (!normalized.has(word)) normalized.set(word, tokens(word));
+            if (!normalized.has(word)) normalized.set(word, this.tokens(word));
             for (const w of normalized.get(word)) {
-                if (!this.index.has(w)) this.index.set(w, []);
-                this.index.get(w).push(this.script.length);
                 this.script.push({ w, i });
             }
         });
+        this.script.forEach(({ w }, i) => {
+            const key = this.key(w, this.script[i + 1]?.w);
+            if (!this.index.has(key)) this.index.set(key, []);
+            this.index.get(key).push(i);
+        });
         this.reset(0);
+    }
+    // Single characters are too frequent to find a place with. Pairs aren't.
+    key(w, next) {
+        return this.han ? w + next : w;
     }
     reset(i) {
         this.cursor = this.starts[i] || 0;
@@ -147,7 +214,8 @@ class Tracker {
         this.misses = 0;
     }
     match(text) {
-        const heard = tokens(text).slice(-16),
+        const limit = this.limits,
+            heard = this.tokens(text).slice(-limit.heard),
             key = heard.join(" ");
         if (!key || key === this.last) return;
         this.last = key;
@@ -183,17 +251,17 @@ class Tracker {
                     }
                     scores[j] = score;
                     hits[j] = exact;
-                    if (r >= heard.length - 3 && sim > 0 && score === diagonal + sim) {
+                    if (r >= heard.length - limit.tail && sim > 0 && score === diagonal + sim) {
                         const distance = i - cursor,
-                            far = distance > 12 || distance < -2;
+                            far = distance > limit.near || distance < -limit.behind;
                         const lag = heard.length - 1 - r;
                         const rank =
-                            score - 2 * lag - Math.min(4, Math.abs(distance) * 0.12) - (distance < 0 ? 1 : 0);
+                            score - limit.lag * lag - Math.min(4, Math.abs(distance) * limit.drift) - (distance < 0 ? 1 : 0);
                         // Two short function words are too easy to overhear.
                         // Require an extra anchor outside the immediate phrase.
                         const weak = common.has(heard[r]) && common.has(heard[r - 1]);
-                        const required = far ? 4 : weak || distance > 6 ? 3 : 2;
-                        if (exact >= required && score >= (far ? 8 : 4)) {
+                        const required = far ? limit.many : weak || distance > limit.close ? limit.some : limit.few;
+                        if (exact >= required && score >= (far ? limit.farScore : limit.score)) {
                             const candidate = { i, rank, far, exact, score, r };
                             if (!best || rank > best.rank) {
                                 if (best && Math.abs(best.i - i) > 3) runner = best;
@@ -207,19 +275,20 @@ class Tracker {
                 }
             }
         };
-        search(cursor - 32, cursor + 30);
+        search(cursor - limit.back, cursor + limit.ahead);
         if ((!best || best.far || this.misses > 1) && heard.length >= 4) {
             // Bounded recovery, seeded by rare words even in very long scripts.
             let budget = 48;
             for (const w of heard
-                .slice(-6)
+                .map((w, i) => this.key(w, heard[i + 1]))
+                .slice(-limit.seeds)
                 .sort(
                     (a, b) => (this.index.get(a)?.length || Infinity) - (this.index.get(b)?.length || Infinity)
                 )) {
                 const places = this.index.get(w);
                 if (!places || places.length > budget) continue;
                 budget -= places.length;
-                for (const p of places) search(p - 20, p + 9);
+                for (const p of places) search(p - limit.heard - 4, p + limit.seeds + 3);
             }
         }
         this.misses++;
@@ -227,9 +296,10 @@ class Tracker {
         // Historic evidence alone must not pull a stray word out of an ad-lib.
         if (
             best &&
-            !heard
-                .slice(Math.max(0, best.r - 3), best.r)
-                .some((w) => script.slice(Math.max(0, best.i - 4), best.i).some((t) => similar(w, t.w) > 0))
+            heard
+                .slice(Math.max(0, best.r - 2 - limit.support), best.r)
+                .filter((w) => script.slice(Math.max(0, best.i - 3 - limit.support), best.i).some((t) => similar(w, t.w) > 0))
+                .length < limit.support
         )
             return;
         if (!best || best.i === cursor || (best.i < cursor && !best.far)) return;
@@ -241,8 +311,8 @@ class Tracker {
             // On slow devices TinyASR may deliver an entire sentence at once.
             // A unique long alignment can stand on its own. Shorter ones need
             // another update continuing in the same region.
-            const strong = best.exact >= 7 && best.score >= 13;
-            if (!strong && (prev === null || best.i <= prev || best.i - prev > 5)) return;
+            const strong = best.exact >= limit.strong && best.score >= limit.strongScore;
+            if (!strong && (prev === null || best.i <= prev || best.i - prev > limit.step)) return;
         }
         this.pending = null;
         this.misses = 0;

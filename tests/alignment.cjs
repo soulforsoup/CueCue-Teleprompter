@@ -70,3 +70,66 @@ test("common words alone do not move the script", () => {
     assert.equal(t.match("of the"), undefined);
     assert.equal(t.match("to the annual meeting"), 5);
 });
+
+const { Tracker: Aligner, hanTokens } = vm.runInNewContext(
+    fs.readFileSync(require.resolve("../voice/align.js"), "utf8") + ";({Tracker,hanTokens})"
+);
+const mandarin = (s) => new Aligner(s.match(/\p{Script=Han}[^\s\p{L}\p{N}]*|[^\s\p{Script=Han}]+/gu), "zh-Hans");
+const speech =
+    "各位同事早上好，感谢大家参加今天的年度大会。今年我们的港口处理了超过九千万个集装箱。" +
+    "这个成绩属于码头、堆场和办公室里的每一个团队。我们还开设了两个新码头，培训了四百名年轻工程师。";
+
+test("Mandarin numbers and mixed text are compared as they are read", () => {
+    for (const [written, spoken] of [
+        ["培训了400名", "培训了四百名"],
+        ["2026年增长20%", "二零二六年增长百分之二十"],
+        ["1,200万元", "一千二百万元"],
+        ["3.5小时，205人", "三点五小时 两百零五人"],
+        ["我们的CEO说", "我们的 CEO 说"],
+        ["兩萬個", "两万個"]
+    ])
+        assert.deepEqual([...hanTokens(written)], [...hanTokens(spoken)]);
+});
+test("Mandarin follows, ignores ad-libs and finds the place again", () => {
+    const t = mandarin(speech);
+    assert.equal(t.match("各位同事早上好"), 6);
+    assert.equal(t.match("各位同事，早上好！感谢大家参加"), 12);
+    assert.equal(t.match("感谢大家参加，不好意思可以大声一点吗"), undefined);
+    assert.equal(t.match("今天天气真不错"), undefined);
+    assert.equal(t.match("感谢大家参加今天的年度大会"), 19);
+    const end = t.match("我们还开设了两个新码头，培训了400名年轻工程师");
+    assert.equal(t.script[t.cursor].w, "师");
+    assert.ok(end > 75);
+    t.match("各位同事早上好，感谢大家参加今天的年度大会");
+    assert.equal(t.cursor, 19);
+});
+
+const Motion = vm.runInNewContext(fs.readFileSync(require.resolve("../js/voice.motion.js"), "utf8") + ";VoiceMotion");
+test("the scroll is continuous between updates, never goes back and stops in silence", () => {
+    const m = new Motion(0, 0);
+    let now = 0, place = 0, still = 0, frames = 0;
+    for (let i = 1; i <= 20; i++) {
+        m.hear(i * 15, now); // A word or two, at uneven intervals.
+        const until = now + (i % 2 ? 0.4 : 0.9);
+        for (; now < until; now += 1 / 60) {
+            const next = m.step(now);
+            assert.ok(next >= place);
+            if (i > 4) {
+                frames++;
+                still += (next - place) * 60 < 3;
+            }
+            place = next;
+        }
+    }
+    assert.ok(still / frames < 0.02);
+    for (let i = 0; i < 600; i++, now += 1 / 60) m.step(now);
+    assert.ok(m.settled(now));
+    assert.ok(m.place - 300 < 60);
+});
+test("going back to an earlier line scrolls back", () => {
+    const m = new Motion(600, 0);
+    m.hear(600, 0);
+    m.hear(120, 1);
+    for (let now = 1; now < 6; now += 1 / 60) m.step(now);
+    assert.ok(Math.abs(m.place - 120) < 2);
+});

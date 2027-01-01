@@ -1,11 +1,25 @@
 // Validate one i8x16.relaxed_swizzle instruction without fetching or
 // executing either runtime. Both builds are single-threaded.
-function voiceFiles() {
+const voiceLanguages = { en: "English", zh: "Mandarin" };
+function voiceFiles(language) {
     const relaxed = window.WebAssembly && WebAssembly.validate(Uint8Array.of(
         0,97,115,109,1,0,0,0, 1,6,1,96,1,123,1,123, 3,2,1,0,
         10,11,1,9,0,32,0,32,0,253,128,2,11
     ));
-    return [voiceInventory[relaxed ? 0 : 1], ...voiceInventory.slice(2)];
+    // The runtime, the voice detector, the model in pieces, and three scripts.
+    return [voiceInventory[relaxed ? 0 : 1], ...voiceInventory.slice(2)].filter(
+        ([name]) => !/^[a-z]{2}-\d/.test(name) || name.startsWith(language + "-")
+    );
+}
+
+// The Mandarin model writes either kind of characters. It should be the kind the script uses.
+function voiceCode(language, words) {
+    if (language !== "zh") return language;
+    const count = (kind) => words.join("").match(kind)?.length || 0;
+    return count(/[們個來時這國說為會學對開關發經過還後裡點麼與車東長門問間無業產頭]/g) >
+        count(/[们个来时这国说为会学对开关发经过还后里点么与车东长门问间无业产头]/g)
+        ? "zh-Hant"
+        : "zh-Hans";
 }
 
 // Only the editor owns audio. Displays exchange script positions, never microphone data.
@@ -16,11 +30,12 @@ function voiceControl(broadcast) {
         button = el("voiceDownload");
     const status = el("voiceStatus"),
         progress = el("voiceProgress"),
-        note = el("voiceNote");
-    const voiceAssets = voiceFiles();
-    const total = voiceAssets.reduce((n, [, length]) => n + length, 0);
+        note = el("voiceNote"),
+        choice = el("voiceLanguage");
+    let voiceAssets, total;
     const cacheName = "cuecue-voice-en",
-        key = "IFTeleprompterVoice";
+        key = "IFTeleprompterVoice",
+        languageKey = "IFTeleprompterVoiceLanguage";
     const supported =
         window.isSecureContext &&
         window.caches &&
@@ -41,7 +56,27 @@ function voiceControl(broadcast) {
     toggle.disabled = !supported;
     if (!supported) el("voiceUnsupported").hidden = false;
     set(Boolean(supported && dataManager.getItem(key) === "on"), false);
-    el("voiceSize").textContent = (total / 1e6).toFixed(1) + " MB";
+    function setLanguage(language) {
+        choice.value = voiceLanguages[language] ? language : "en";
+        voiceAssets = voiceFiles(choice.value);
+        total = voiceAssets.reduce((n, [, length]) => n + length, 0);
+        el("voiceSize").textContent = (total / 1e6).toFixed(1) + " MB";
+        el("voiceName").textContent = voiceLanguages[choice.value];
+    }
+    setLanguage(dataManager.getItem(languageKey));
+    choice.disabled = !supported;
+    choice.onchange = () => {
+        setLanguage(choice.value);
+        try {
+            localStorage.setItem(languageKey, choice.value);
+        } catch {}
+        // The other language may need its own download.
+        if (toggle.checked) {
+            set(false);
+            toggle.checked = true;
+            toggle.onchange();
+        }
+    };
 
     // Read and hash cached bytes as well. Only an explicit install may use the network.
     async function assets(signal) {
@@ -90,7 +125,7 @@ function voiceControl(broadcast) {
             }
             buffers.push(bytes);
         }
-        return buffers.slice(0, 4);
+        return buffers.slice(0, -3);
     }
     function show(n) {
         progress.value = n / total;
@@ -99,7 +134,7 @@ function voiceControl(broadcast) {
     toggle.onchange = async () => {
         if (!toggle.checked) return set(false);
         toggle.checked = false;
-        toggle.disabled = true;
+        toggle.disabled = choice.disabled = true;
         try {
             await assets();
             set(true);
@@ -109,7 +144,7 @@ function voiceControl(broadcast) {
             progress.hidden = true;
             dialog.showModal();
         } finally {
-            toggle.disabled = false;
+            toggle.disabled = choice.disabled = false;
         }
     };
     function cancel() {
@@ -145,7 +180,7 @@ function voiceControl(broadcast) {
         el("slower").disabled = el("faster").disabled = false;
         el("prompterTime").hidden = false;
         if (!s) return;
-        toggle.disabled = false;
+        toggle.disabled = choice.disabled = false;
         clearTimeout(s.lost);
         clearTimeout(s.watch);
         s.worker?.terminate();
@@ -178,15 +213,16 @@ function voiceControl(broadcast) {
         s.lost = null;
         s.stream.getAudioTracks()[0].enabled = s.playing;
         label(s.playing ? "Listening" : "Voice paused");
-        s.worker.postMessage({ words: s.sent ? undefined : s.words, index: s.index, epoch: s.epoch });
+        const words = s.sent ? undefined : s.words;
+        s.worker.postMessage({ words, language: words && voiceCode(s.language, words), index: s.index, epoch: s.epoch });
         s.sent = true;
         // Each acknowledged 100 ms chunk grants one more capture slot.
         s.capture.port.postMessage({ reset: true, credit: s.playing ? 12 : 0, epoch: s.epoch });
     }
     async function start() {
         if (!toggle.checked) return;
-        toggle.disabled = true;
-        const s = (live = { epoch: 0, playing: true, index: 0 });
+        toggle.disabled = choice.disabled = true;
+        const s = (live = { epoch: 0, playing: true, index: 0, language: choice.value });
         status.hidden = false;
         label("Starting microphone");
         el("slower").disabled = el("faster").disabled = el("prompterTime").hidden = true;
@@ -208,7 +244,7 @@ function voiceControl(broadcast) {
             if (live !== s) return stream.getTracks().forEach((t) => t.stop());
             s.stream = stream;
             stream.getAudioTracks()[0].onended = fail;
-            label("Loading English");
+            label("Loading " + voiceLanguages[s.language]);
             s.watch = setTimeout(fail, 30000);
             const [wasm, vad, ...parts] = await assets();
             if (live !== s) return;
@@ -245,7 +281,7 @@ function voiceControl(broadcast) {
                     s.lost = setTimeout(() => label("Read a few script words"), 2600);
                 }
             };
-            s.worker.postMessage({ wasm, vad, parts, language: "en" }, [wasm, vad, ...parts]);
+            s.worker.postMessage({ wasm, vad, parts, language: s.language }, [wasm, vad, ...parts]);
         } catch (err) {
             if (s === live)
                 fallback(
