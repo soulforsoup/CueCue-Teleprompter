@@ -145,9 +145,10 @@
             while (last+1 < marks.length && last-i < 80 && Math.abs(readingAt(last+1)-center) < lineHeight*0.4) last++;
         }
         const reading = center + ((i-first+0.5)/(last-first+1)-0.5)*lineHeight;
-        // Never sweep a whole skipped paragraph past the reader at high speed.
-        if (still || Math.abs(reading-getReadingLine()) > screenHeight) {
-            setCurrPosStill(positionOfReading(reading));
+        // Compare successive targets, not the distance still being eased out.
+        const previous = voiceMotion ? voiceMotion.target : getReadingLine();
+        if (still || Math.abs(reading - previous) > Math.max(4 * lineHeight, screenHeight)) {
+            relocateVoice(center, still);
             return;
         }
         const now = performance.now()/1000;
@@ -159,6 +160,26 @@
         }
         voiceMotion.line = lineHeight;
         voiceMotion.hear(reading, now, confident);
+    }
+
+    // For an intentional seek or a distant recovery, change pages only while
+    // invisible. Keep the same focus line on both sides of the transition.
+    function relocateVoice(reading, still) {
+        const from = getCurrPos(), to = positionOfReading(reading);
+        setCurrPosStill(to);
+        if (still || Math.abs(to - from) < 1) return;
+        const start = getTransform(from), end = getTransform(to);
+        const fade = motion = prompt.animate([
+            { transform: start, opacity: 1 },
+            { transform: start, opacity: 0, offset: 0.42 },
+            { transform: end, opacity: 0, offset: 0.43 },
+            { transform: end, opacity: 1 }
+        ], { duration: 290, easing: "ease-in-out" });
+        fade.onfinish = function() {
+            if (motion !== fade) return;
+            motion = null;
+            sendStatus(false);
+        };
     }
 
     function positionOfReading(reading) {
@@ -1324,7 +1345,7 @@
             if (following && message.voiceJump !== undefined && marks[message.voiceJump]) {
                 clearTimeout(voiceSeek);
                 voiceSeek = 0;
-                setCurrPosStill(positionOfReading(readingAt(message.voiceJump)));
+                relocateVoice(readingAt(message.voiceJump), matchMedia("(prefers-reduced-motion: reduce)").matches);
                 sendStatus(false);
                 return;
             }

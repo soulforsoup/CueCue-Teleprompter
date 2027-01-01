@@ -35,6 +35,8 @@ Check that the prompt shows **Commands on**. Say “Hey computer” in English (
 | After “Hey computer” | After “嘿 QQ” | Result |
 |---|---|---|
 | Go to the start / Let's start over | 回到开头 | First word |
+| Go to the middle / Halfway | 跳到中间 | Midpoint by spoken tokens |
+| Go to the end / Go to the bottom | 跳到结尾 | Last spoken word |
 | Go back two paragraphs | 上两段 | Two paragraphs back |
 | Take that again | 再来一次 | Current paragraph |
 | Skip this section | 下一节 | Next heading |
@@ -42,6 +44,10 @@ Check that the prompt shows **Commands on**. Say “Hey computer” in English (
 | Go to the conclusion | 跳到结论 | Heading, marker text or unique wording |
 | Start from the biggest challenge | 从最大的挑战开始 | Find those words |
 | Pause / Continue | 暂停 / 继续 | Pause or resume |
+
+English also accepts “Take me to the middle of the script”, “Go to 75 percent”, “Go to paragraph three”, “Next marker”, “Previous section”, “Last paragraph”, “Skip forward two paragraphs”, “Find the biggest challenge”, “Stop scrolling” and “Carry on”. Positions count from one. “Go to the end” centers the last word, while “Last paragraph” takes you to the start of the closing paragraph. A jump keeps your current play or pause state.
+
+During normal reading, speed ramps up and down around the focus line. Longer jumps fade between positions. The system’s reduced motion preference turns off the fade and continuous scroll.
 
 Use the editor’s heading styles to name sections. If a phrase occurs more than once, try a longer phrase. A jump during a pause leaves the script paused. Commands use local phrase rules and can be misheard. They do not interpret arbitrary paraphrases.
 

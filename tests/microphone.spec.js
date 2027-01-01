@@ -180,8 +180,30 @@ test("offline commands seek by heading and marker, pause, and resume", async ({ 
     await speak("Pause.");
 
     await expect(status).toContainText("Mic on");
+    await speak("Hey computer, go to the end");
+    await expect.poll(() => worker.evaluate(() => tracker.cursor)).toBe(
+        await worker.evaluate(() => tracker.starts.at(-1))
+    );
+    const lastLine = frame.locator(".prompt p").last();
+    await expect.poll(() => lastLine.evaluate(p => {
+        const range = document.createRange();
+        range.selectNodeContents(p);
+        const line = Array.from(range.getClientRects()).at(-1);
+        return Math.abs(line.top + line.height / 2 - innerHeight / 2);
+    })).toBeLessThan(5);
+    const bottom = await position(frame);
+    await speak("Hey computer, go to the middle");
+    await expect.poll(() => worker.evaluate(() => tracker.cursor)).toBe(
+        await worker.evaluate(() => tracker.starts[tracker.script[Math.round((tracker.script.length-1)/2)].i])
+    );
+    await expect.poll(() => position(frame)).toBeGreaterThan(bottom + 500);
+    expect(await position(frame)).toBeLessThan(initial - 500);
+    // The middle may already be on this heading. Wait for the command
+    // to complete before inserting a second utterance into the audio block.
+    const previousEpoch = await worker.evaluate(() => epoch);
     await speak("Hey Cue Cue, go to the closing remarks");
-    await expect.poll(() => position(frame)).toBeLessThan(initial - 500);
+    await expect.poll(() => worker.evaluate(() => epoch)).toBeGreaterThan(previousEpoch);
+    expect(await worker.evaluate(() => tracker.script[tracker.cursor].w)).toBe("closing");
     await speak("Hey QQ, go to marker one");
     await expect.poll(() => worker.evaluate(() => tracker.script[tracker.cursor].w)).toBe("final");
     await speak("Hey CueCue, I wanna go to the start");

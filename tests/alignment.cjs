@@ -190,3 +190,44 @@ test("confident motion closes the gap faster", () => {
     };
     assert.ok(move(true) > move(false));
 });
+
+test("whole-script destinations, percentages and numbered locations", () => {
+    const t = track("zero one two three four five six seven eight nine ten eleven twelve");
+    const layout = { paragraphs: [0, 3, 6, 9], sections: [0, 6], markers: [4, 8, 12] };
+    t.reset(7);
+    for (const [instruction, index] of [
+        ["go to the end", 12], ["take me to the bottom of the script", 12],
+        ["go to the middle", 6], ["jump to the halfway point", 6],
+        ["go to the beginning", 0], ["from the top", 0],
+        ["jump to 25%", 3], ["skip to seventy five percent", 9],
+        ["go to paragraph number three", 6], ["go to the last paragraph", 9],
+        ["next marker", 8], ["previous section", 0], ["go back a paragraph", 3],
+        ["go to section two", 6], ["skip forward two markers", 12]
+    ]) {
+        const q = wakeRequest("Hey computer, " + instruction);
+        assert.equal(navigate(q, t, layout).index, index, instruction);
+    }
+    assert.ok(navigate("go to 110 percent", t, layout).error);
+    assert.ok(navigate("go to paragraph 13", t, layout).error);
+    assert.equal(navigate("跳到中间", t, layout).index, 6);
+    assert.equal(navigate("跳到结尾", t, layout).index, 12);
+    assert.equal(navigate("go to the end", track(""), layout).index, undefined);
+});
+
+test("a recognition burst ramps up and down with bounded acceleration at different refresh rates", () => {
+    for (const hz of [30, 60, 120]) {
+        const m = new Motion(0, 0);
+        m.line = 80;
+        m.hear(3 * m.line, 0);
+        let peak = 0;
+        for (let frame = 1; frame <= hz * 5; frame++) {
+            const before = m.speed;
+            m.step(frame / hz);
+            assert.ok(Math.abs(m.speed - before) * hz <= 5 * m.line + 0.001);
+            assert.ok(m.speed >= 0 && m.speed <= 2.4 * m.line);
+            peak = Math.max(peak, m.speed);
+        }
+        assert.ok(peak > m.line && m.settled(5));
+        assert.ok(Math.abs(m.place - m.target) < 0.1 * m.line);
+    }
+});

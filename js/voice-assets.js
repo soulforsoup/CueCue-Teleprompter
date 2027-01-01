@@ -57,8 +57,8 @@ const voiceInventory = [
     ],
     [
         "commands.js",
-        4316,
-        "da16f3b79876f89367c17aaf40cde5f109067a4021c4520f2aba137da3706572"
+        6925,
+        "fc2aa5524a98cf82bb20062dd9eb6bc7c728798b25740edac9d7cafca1907b56"
     ],
     [
         "LICENSE-TinyASR",
