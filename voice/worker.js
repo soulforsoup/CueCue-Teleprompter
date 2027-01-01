@@ -1,39 +1,69 @@
 "use strict";
 importScripts("align.js");
-let x, models, session, pcm, tracker, language, committed, epoch;
+let x, models, session, pcm, tracker, language, epoch;
+let committed, unfinished, recent, base, now;
 const decoder = new TextDecoder();
 function put(bytes) {
     const p = x.tinyasr_alloc(bytes.length);
     new Uint8Array(x.memory.buffer, p, bytes.length).set(bytes);
     return p;
 }
-function start(index, id) {
+// Every session starts its clock at zero: base is when it started.
+function open() {
     if (session) x.tinyasr_session_free(session);
     const lang = new TextEncoder().encode(language + "\0"),
         p = put(lang);
     session = x.tinyasr_session_new(models, p, x.tinyasr_clock(), 1, 1, 0, 0);
     x.tinyasr_dealloc(p, lang.length);
     if (!session) throw Error();
+}
+function start(index, id) {
+    open();
+    base = now = 0;
     committed = [];
+    unfinished = [];
+    recent = [];
     epoch = id;
     tracker.reset(index);
 }
-function push(samples) {
+function feed(samples) {
     new Float32Array(x.memory.buffer, pcm, samples.length).set(samples);
     const p = x.tinyasr_session_push(session, pcm, samples.length);
     const bytes = new Uint8Array(x.memory.buffer);
     let end = p;
     while (bytes[end]) end++;
-    let current;
-    for (const event of JSON.parse(decoder.decode(bytes.subarray(p, end)))) {
-        if (event.type === "partial") current = committed.concat(event.open, event.tail);
-        if (event.type === "commit" || event.type === "replace") {
-            committed = (event.type === "commit" ? committed.concat(event.words) : event.words).slice(-20);
-            current = committed;
-        }
+    return JSON.parse(decoder.decode(bytes.subarray(p, end)));
+}
+// TinyASR decodes an unfinished sentence from its start again and again. Mandarin ones are often long,
+// which makes updates rare on slower devices. Begin afresh after a few seconds, at a gap between words,
+// and repeat what was said since the last word so that nothing is lost.
+function shorten() {
+    const last = unfinished.at(-1);
+    if (!tracker.han || !last || now - unfinished[0].start < 5 || now - last.end < 0.45) return;
+    committed = committed.concat(unfinished).slice(-40);
+    unfinished = [];
+    const again = recent.slice(-Math.ceil((now - last.end) * 10));
+    open();
+    base = now - again.reduce((n, samples) => n + samples.length, 0) / 16000;
+    again.forEach(feed);
+}
+function push(samples) {
+    recent.push(samples);
+    if (recent.length > 15) recent.shift();
+    now += samples.length / 16000;
+    let changed = false;
+    const at = (w) => ({ ...w, start: w.start + base, end: w.end + base });
+    for (const event of feed(samples)) {
+        if (event.type === "partial") unfinished = event.open.concat(event.tail).map(at);
+        else if (event.type === "commit") {
+            committed = committed.concat(event.words.map(at)).slice(-40);
+            unfinished = [];
+        } else continue;
+        changed = true;
     }
-    if (!current?.length) return;
-    const words = current.slice(-20);
+    const words = committed.concat(unfinished).slice(tracker.han ? -40 : -20);
+    shorten();
+    if (!changed || !words.length) return;
     // Discard old evidence after a pause.
     let i = words.length - 1;
     while (i && words[i].start - words[i - 1].end < 1.8) i--;
@@ -41,8 +71,8 @@ function push(samples) {
     const index = tracker.match(
         words
             .slice(i)
-            .map((w) => w.text)
-            .join(" ")
+            .map((w) => (w.join ? "" : " ") + w.text)
+            .join("")
     );
     if (tracker.last !== previous) postMessage({ epoch, index, heard: true });
 }
@@ -71,7 +101,8 @@ onmessage = ({ data: m }) => {
             if (epoch === m.epoch && session) push(m.samples);
             postMessage({ ack: true, epoch: m.epoch });
         } else {
-            if (m.words) tracker = new Tracker(m.words);
+            if (m.language) language = m.language;
+            if (m.words) tracker = new Tracker(m.words, language);
             start(m.index, m.epoch);
         }
     } catch {

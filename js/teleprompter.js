@@ -65,7 +65,7 @@
         inputCapDelay = 100,
         limit = 2600;
     
-    var following = false, marks = [], voiceTarget = null;
+    var following = false, marks = [], voiceMotion = null, voiceFrame = 0;
 
     // Keep the rich DOM untouched. Range measurements are only needed for the
     // current line, and a binary search when the presenter moves by hand.
@@ -74,7 +74,8 @@
         marks = [];
         let node;
         while ((node = walker.nextNode())) {
-            for (const match of node.data.matchAll(/\S+/g))
+            // Chinese is written without spaces: each character is a word, with the punctuation after it.
+            for (const match of node.data.matchAll(/\p{Script=Han}[^\s\p{L}\p{N}]*|[^\s\p{Script=Han}]+/gu))
                 marks.push({node, offset: match.index, word: match[0]});
         }
         rebaseVoice(true);
@@ -88,7 +89,6 @@
     function rebaseVoice(initial, dragged) {
         if (!following) return;
         setCurrPosStill();
-        voiceTarget = null;
         let lo = 0, hi = marks.length;
         const line = getReadingLine() - parseFloat(getComputedStyle(prompt).fontSize) / 2;
         while (lo < hi) {
@@ -116,23 +116,49 @@
         const center = readingAt(i);
         const style = getComputedStyle(prompt);
         const lineHeight = parseFloat(style.lineHeight) || parseFloat(style.fontSize);
+        // Somebody who asked for less motion gets whole lines, instead of a continuous scroll.
+        const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
         // Spread a line's travel over its words. Stay within half a line of
         // the focus, even if recognition stops in the middle of a sentence.
         let first = i, last = i;
-        while (first > 0 && i-first < 12 && Math.abs(readingAt(first-1)-center) < lineHeight*0.4) first--;
-        while (last+1 < marks.length && last-i < 12 && Math.abs(readingAt(last+1)-center) < lineHeight*0.4) last++;
-        const offset = ((i-first+0.5)/(last-first+1)-0.5)*lineHeight;
-        const reading = center + offset;
-        const line = focusVerticalDisplacementCorrector();
-        const target = clampPosition(flipV ? reading+line-promptHeight : line-reading);
-        if (voiceTarget === target) return;
-        const gap = Math.abs(target-getCurrPos());
+        if (!still) {
+            while (first > 0 && i-first < 80 && Math.abs(readingAt(first-1)-center) < lineHeight*0.4) first--;
+            while (last+1 < marks.length && last-i < 80 && Math.abs(readingAt(last+1)-center) < lineHeight*0.4) last++;
+        }
+        const reading = center + ((i-first+0.5)/(last-first+1)-0.5)*lineHeight;
         // Never sweep a whole skipped paragraph past the reader at high speed.
-        const duration = gap > screenHeight || matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 :
-            Math.min(850, 260 + 160*gap/Math.max(1,focusHeight));
-        voiceTarget = target;
-        animate(duration, target, "cubic-bezier(.25,.35,.35,1)");
-        if (motion) motion.onfinish = null;
+        if (still || Math.abs(reading-getReadingLine()) > screenHeight) {
+            setCurrPosStill(positionOfReading(reading));
+            return;
+        }
+        const now = performance.now()/1000;
+        if (!voiceMotion) {
+            // Whatever else was moving the script stops where it is.
+            setCurrPosStill();
+            voiceMotion = new VoiceMotion(getReadingLine(), now);
+            voiceFrame = requestAnimationFrame(moveWithVoice);
+        }
+        voiceMotion.line = lineHeight;
+        voiceMotion.hear(reading, now);
+    }
+
+    function positionOfReading(reading) {
+        const line = focusVerticalDisplacementCorrector();
+        return clampPosition(flipV ? reading+line-promptHeight : line-reading);
+    }
+
+    function moveWithVoice() {
+        const now = performance.now()/1000;
+        prompt.style.transform = getTransform(positionOfReading(voiceMotion.step(now)));
+        if (voiceMotion.settled(now))
+            stopVoiceMotion();
+        else
+            voiceFrame = requestAnimationFrame(moveWithVoice);
+    }
+
+    function stopVoiceMotion() {
+        cancelAnimationFrame(voiceFrame);
+        voiceMotion = null;
     }
 
     function init() {
@@ -641,6 +667,7 @@
     function setCurrPosStill( theCurrPos ) {
         if (theCurrPos===undefined)
             theCurrPos = getCurrPos();
+        stopVoiceMotion();
         prompt.style.transform = getTransform(theCurrPos);
         if (motion) {
             motion.cancel();

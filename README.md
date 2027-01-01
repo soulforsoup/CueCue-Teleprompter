@@ -20,11 +20,11 @@ A free teleprompter that runs in your browser. There's nothing to install and no
 
 ## Follow my voice
 
-Under **Scrolling**, turn on **Follow my voice** and choose **Download & Enable**. The English engine needs about 41.4 MB once. Use HTTPS or localhost in a browser with WebAssembly SIMD, AudioWorklet and Cache Storage. The browser may evict the files along with other site data.
+Under **Scrolling**, turn on **Follow my voice** and choose **Download & Enable**. Pick **English** or **Mandarin** under **Spoken language**. The English engine needs about 41.4 MB once, and the Mandarin one 53.0 MB. Use HTTPS or localhost in a browser with WebAssembly SIMD, AudioWorklet and Cache Storage. The browser may evict the files along with other site data.
 
-Start prompting and allow the microphone. Wait for **Listening** before reading. The script follows recognized words. If it loses your place, read a few distinctive words or drag to the right line. Pause with Space or a tap. Choose **Use speed** to switch back to regular scrolling. Voice mode uses the middle when shading is off.
+Start prompting and allow the microphone. Wait for **Listening** before reading. The script scrolls at your pace and eases to a stop when you do. Ad-libs, questions from the audience and other unscripted words don’t move it. Skip ahead or go back, and it finds you again after a few consecutive script words. If it loses your place, read a few distinctive words or drag to the right line. Pause with Space or a tap. Choose **Use speed** to switch back to regular scrolling. Voice mode uses the middle when shading is off.
 
-Speech recognition runs on the presenting device. CueCue keeps a short working buffer in memory, never saves the recording or transcript, and stops the microphone when you leave prompting. It cannot identify individual speakers. Use a close microphone and rehearse in the actual room, especially on slower devices.
+Speech recognition runs on the presenting device. CueCue keeps a short working buffer in memory, never saves the recording or transcript, and stops the microphone when you leave prompting. It cannot identify individual speakers, so anyone who reads the script aloud near the microphone moves it. One language works at a time. Use a close microphone and rehearse in the actual room, especially on slower devices.
 
 ## Your scripts
 

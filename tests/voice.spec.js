@@ -1,5 +1,5 @@
 const { test, expect, open } = require("./helpers");
-const { speech, install } = require("./voice-helpers");
+const { speech, mandarin, install } = require("./voice-helpers");
 
 test("voice is opt-in, cancellable, verified and reusable", async ({ page }) => {
     test.setTimeout(60000);
@@ -65,7 +65,7 @@ test("TinyASR worker aligns spoken audio with the script", async ({ page }) => {
     const positions = await page.evaluate(async () => {
         const cache = await caches.open("cuecue-voice-en");
         const [wasm, vad, ...parts] = await Promise.all(
-            voiceFiles().slice(0, 4).map(async ([name]) => (await cache.match("voice/" + name)).arrayBuffer())
+            voiceFiles("en").slice(0, 4).map(async ([name]) => (await cache.match("voice/" + name)).arrayBuffer())
         );
         const wav = await (await fetch("tests/fixtures/voice.wav")).arrayBuffer();
         const samples = Float32Array.from(new Int16Array(wav, 44), (v) => v / 32768);
@@ -123,7 +123,27 @@ test("voice download rejects wrong bytes and can retry", async ({ page, browserN
     await page.click("#voiceDownload");
     await expect(page.locator("#voiceDownload")).toHaveText("Retry");
     await expect(page.locator("#followVoice")).not.toBeChecked();
-    expect(await page.evaluate(async () => Boolean(await caches.match("voice/"+voiceFiles()[0][0])))).toBe(false);
+    expect(await page.evaluate(async () => Boolean(await caches.match("voice/"+voiceFiles("en")[0][0])))).toBe(false);
     await page.click("#voiceDownload");
     await expect(page.locator("#followVoice")).toBeChecked({ timeout: 20000 });
+});
+
+test("Mandarin has its own download, and keeps the choice", async ({ page }) => {
+    test.setTimeout(60000);
+    await open(page, [{ name: "Speech", data: mandarin }]);
+    await install(page);
+    await page.selectOption("#voiceLanguage", "zh");
+    await expect(page.locator("#voiceDialog")).toContainText("Mandarin speech engine (53.0 MB)");
+    await page.click("#voiceCancel");
+    await expect(page.locator("#followVoice")).not.toBeChecked();
+    await page.click("#followVoice");
+    await page.click("#voiceDownload");
+    await expect(page.locator("#followVoice")).toBeChecked({ timeout: 20000 });
+    await page.reload();
+    await expect(page.locator("#voiceLanguage")).toHaveValue("zh");
+    await expect(page.locator("#followVoice")).toBeChecked();
+    // Going back doesn't download English again.
+    await page.selectOption("#voiceLanguage", "en");
+    await expect(page.locator("#followVoice")).toBeChecked();
+    await expect(page.locator("#voiceDialog")).toBeHidden();
 });

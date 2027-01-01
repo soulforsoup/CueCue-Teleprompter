@@ -134,6 +134,13 @@
 					<p class="help" hidden id="voiceUnsupported">Requires a secure connection and a browser with offline audio support.</p>
 				</div>
 				<div class="setting">
+					<label for="voiceLanguage">Spoken language</label>
+					<select id="voiceLanguage" autocomplete="off">
+						<option value="en" selected>English</option>
+						<option value="zh">Mandarin (中文)</option>
+					</select>
+				</div>
+				<div class="setting">
 					<label for="speed">Speed</label><output for="speed"></output>
 					<input type="range" id="speed" min="1" max="20" step="0.5" value="4" data-decimals="1">
 				</div>
@@ -236,7 +243,7 @@
 	<!-- Dialogs -->
 	<dialog id="voiceDialog" aria-labelledby="voiceTitle">
 		<h2 id="voiceTitle">Follow my voice</h2>
-		<p>Download the English speech engine (<span id="voiceSize"></span>) for offline use. Recognition runs privately on this device. Your audio isn’t saved or sent anywhere.</p>
+		<p>Download the <span id="voiceName">English</span> speech engine (<span id="voiceSize"></span>) for offline use. Recognition runs privately on this device. Your audio isn’t saved or sent anywhere.</p>
 		<p>You’ll need to allow microphone access when you start prompting.</p>
 		<progress id="voiceProgress" aria-label="Download progress" max="1" hidden></progress>
 		<p id="voiceNote" role="status"></p>

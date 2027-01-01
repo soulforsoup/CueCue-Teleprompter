@@ -26,14 +26,29 @@ const voiceInventory = [
         "7c26aacbf9f27afeedfbf44df7898c3f573cd105d2d100b63e8090af7a88c4dd"
     ],
     [
+        "zh-00",
+        20971520,
+        "2e80b7f77ccdd00b049e23899f65684594222f38d8fc8e67d48550baedf4cf4e"
+    ],
+    [
+        "zh-01",
+        20971520,
+        "b681a014c2e3e81fca27f492c3d8d5eb0fa984f7a3b191d05eb2ab9438de579c"
+    ],
+    [
+        "zh-02",
+        7909363,
+        "9d921875dc0090e1eb3f60d1a87cd2a35bd191d43977d749aad32ed9153f1818"
+    ],
+    [
         "worker.js",
-        3069,
-        "95c9ae8a492588e8fd3e893f5275008a6c602c5bdf52ec163aa1ddab2527abd4"
+        4327,
+        "d935fe5edb16d632fd54470fe733f516587bc9563977af527dda52094ad8cb9e"
     ],
     [
         "align.js",
-        9833,
-        "b52717c9c09bac723fa94acface06ecd3ba00a92c05cdafd8b70d1de1a8ddd97"
+        13070,
+        "272d5cef93a60ff2d90c723c2faf783f8a60522d2b3b9762b8c9cc21f180e80f"
     ],
     [
         "capture.js",
