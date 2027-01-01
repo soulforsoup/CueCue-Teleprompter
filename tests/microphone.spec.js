@@ -174,7 +174,11 @@ test("offline commands seek by heading and marker, pause, and resume", async ({ 
         queue.push({ type: "commit", words: [{ text: t, start: now, end: now + 0.1 }] });
     }, text);
     const initial = await position(frame);
-    await speak("Hey QQ, pause");
+    await expect(status).toContainText("Commands on");
+    await speak("Hey computer.");
+    await expect(status).toContainText("Say a command");
+    await speak("Pause.");
+
     await expect(status).toContainText("Mic on");
     await speak("Hey Cue Cue, go to the closing remarks");
     await expect.poll(() => position(frame)).toBeLessThan(initial - 500);
@@ -183,7 +187,13 @@ test("offline commands seek by heading and marker, pause, and resume", async ({ 
     await speak("Hey CueCue, I wanna go to the start");
     await expect.poll(() => worker.evaluate(() => tracker.cursor)).toBe(0);
     await expect.poll(() => position(frame)).toBeGreaterThan(initial - 100);
-    await speak("Hey QQ, continue");
+    await speak("Hey Q.");
+    await expect(status).toContainText("Say a command");
+    await expect(status).not.toContainText("Say a command", { timeout: 9000 });
+    await speak("Continue");
+    await expect.poll(() => worker.evaluate(() => queue.length)).toBe(0);
+    expect(await worker.evaluate(() => paused)).toBe(true);
+    await speak("Hey computer, continue.");
     await expect(status).toContainText("Listening");
     await expect.poll(() => worker.evaluate(() => paused)).toBe(false);
     expect(requests).toEqual([]);

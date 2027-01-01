@@ -30,9 +30,9 @@ Speech recognition runs on the presenting device. CueCue keeps a short working b
 
 Under **Scrolling**, enable **Voice commands** as well as **Follow my voice**. Commands are off by default. When enabled, **the microphone stays on during pauses** so you can resume hands-free. Exit prompting or switch to Speed to stop capture. Anyone near the mic can issue a command. Leave the option off when reading a script that contains the wake phrase.
 
-Say “Hey CueCue” and the instruction together, then pause briefly. For example, “Hey CueCue, I wanna go to the start.”
+Check that the prompt shows **Commands on**. Say “Hey computer” in English (“Hey CueCue” also works when recognized), or “嘿 QQ” in Mandarin. Give the instruction in the same breath, or wait for **Say a command** and follow up within five seconds. Pause briefly after the instruction so the recognizer can finalize it. For example, “Hey computer, I wanna go to the start.”
 
-| After “Hey CueCue” | After “嘿 QQ” | Result |
+| After “Hey computer” | After “嘿 QQ” | Result |
 |---|---|---|
 | Go to the start / Let's start over | 回到开头 | First word |
 | Go back two paragraphs | 上两段 | Two paragraphs back |
