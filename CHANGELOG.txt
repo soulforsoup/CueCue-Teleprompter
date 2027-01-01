@@ -1,6 +1,7 @@
 CHANGELOG
 
 CueCue (changes to Imaginary Teleprompter made from 28.12.2026)
+> 01.01.2027 · Added “Hey computer”, more CueCue spellings, command status and a five-second follow-up window.
 > 01.01.2027 · Added opt-in offline voice navigation and command listening while paused.
 > Added phrase indexing, adaptive search and confidence-based scrolling. Included the TinyASR and Silero licenses in the voice download.
 > Voice following scrolls continuously at the reader's pace, instead of stopping after every few words.

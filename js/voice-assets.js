@@ -42,8 +42,8 @@ const voiceInventory = [
     ],
     [
         "worker.js",
-        5636,
-        "66b68b3d988c36ec25b3744ab975cd0515377f302e3803a0acdb5575f6851b25"
+        5940,
+        "e9e7f40a336b5b03f3b4cd00448dd42e7a4a64e1d42901d22cf468fccad479d0"
     ],
     [
         "align.js",
@@ -57,8 +57,8 @@ const voiceInventory = [
     ],
     [
         "commands.js",
-        4137,
-        "80499e315ec7e0e1a882639d599a8c0b9c64ed6d7ff446c680595eb1ad543bb1"
+        4316,
+        "da16f3b79876f89367c17aaf40cde5f109067a4021c4520f2aba137da3706572"
     ],
     [
         "LICENSE-TinyASR",

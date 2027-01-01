@@ -139,6 +139,11 @@ const { wakeRequest, navigate } = vm.runInNewContext(
 );
 test("commands require the wake phrase and tolerate recognition variants", () => {
     assert.equal(wakeRequest("go to the start"), null);
+    assert.equal(wakeRequest("my computer, pause"), null);
+    assert.equal(wakeRequest("Hey, computer, go to the start."), "go to the start");
+    assert.equal(wakeRequest("Hey Q."), "");
+    assert.equal(wakeRequest("Hey, cue, pause."), "pause");
+    assert.equal(wakeRequest("Hey, cucu, go to the start."), "go to the start");
     assert.equal(wakeRequest("Hey, QQ, go to the start!"), "go to the start");
     assert.equal(wakeRequest("Hey CueCue, let's start over"), "lets start over");
     assert.equal(wakeRequest("嘿 QQ，回到开头", true), "回到开头");

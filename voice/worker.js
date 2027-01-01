@@ -1,7 +1,7 @@
 "use strict";
 importScripts("align.js");
 importScripts("commands.js");
-let commands, paused, layout, pendingCommand;
+let commands, paused, layout, armedUntil;
 let x, models, session, pcm, tracker, language, epoch;
 let committed, unfinished, recent, base, now;
 const decoder = new TextDecoder();
@@ -25,7 +25,7 @@ function start(index, id) {
     committed = [];
     unfinished = [];
     recent = [];
-    pendingCommand = null;
+    armedUntil = 0;
     epoch = id;
     tracker.reset(index);
 }
@@ -50,59 +50,67 @@ function shorten() {
     base = now - again.reduce((n, samples) => n + samples.length, 0) / 16000;
     again.forEach(feed);
 }
+function transcript(words) {
+    return words.map(w => (w.join ? "" : " ") + w.text).join("");
+}
+
+// Process each finalized utterance before a new partial can obscure it.
+// Only an explicit wake phrase can arm the next utterance.
+function acceptCommand(words) {
+    const text = transcript(words);
+    let request = wakeRequest(text, tracker.han);
+    if (request === null && armedUntil) request = commandText(text, tracker.han);
+    if (request === null) return false;
+    committed = [];
+    if (!request) {
+        armedUntil = now + 5;
+        postMessage({ epoch, awaiting: true });
+    } else {
+        postMessage({ epoch, action: navigate(request, tracker, layout) });
+        // The editor starts a fresh session even for ambiguous commands.
+        epoch = null;
+    }
+    return true;
+}
+
 function push(samples) {
     recent.push(samples);
     if (recent.length > 15) recent.shift();
     now += samples.length / 16000;
+    if (armedUntil && now >= armedUntil) {
+        armedUntil = 0;
+        postMessage({ epoch, awaiting: false });
+    }
     let changed = false;
     const at = (w) => ({ ...w, start: w.start + base, end: w.end + base });
     for (const event of feed(samples)) {
         if (event.type === "partial") unfinished = event.open.concat(event.tail).map(at);
         else if (event.type === "commit") {
-            committed = committed.concat(event.words.map(at)).slice(-40);
             unfinished = [];
+            if (commands && event.words.length && acceptCommand(event.words)) {
+                if (epoch === null) return;
+                continue;
+            }
+            committed = committed.concat(event.words.map(at)).slice(-40);
         } else continue;
         changed = true;
     }
     const words = committed.concat(unfinished).slice(tracker.han ? -40 : -20);
     shorten();
-    if (!changed) {
-        if (pendingCommand && now >= pendingCommand.due) dispatchCommand(pendingCommand.text);
-        return;
-    }
-    if (!words.length) {
-        pendingCommand = null;
-        return;
-    }
+    if (!changed || !words.length || paused || armedUntil) return;
     // Discard old evidence after a pause.
     let i = words.length - 1;
     while (i && words[i].start - words[i - 1].end < 1.8) i--;
-    const text = words.slice(i).map(w => (w.join ? "" : " ") + w.text).join("");
-    if (commands) {
-        const request = wakeRequest(text, tracker.han);
-        if (request !== null) {
-            // Never align command words. Give provisional destinations time to change.
-            if (!unfinished.length && request) dispatchCommand(request);
-            else if (pendingCommand?.text !== request)
-                pendingCommand = { text: request, due: now + (request ? 0.9 : 2) };
-            else if (now >= pendingCommand.due) dispatchCommand(request);
-            return;
-        }
-        pendingCommand = null;
-    }
-    if (paused) return;
+    const text = transcript(words.slice(i));
+    // Suppress provisional commands. A slow recognition update or a pause
+    // alone must never confirm an uncommitted destination.
+    if (commands && wakeRequest(text, tracker.han) !== null) return;
     const previous = tracker.last;
     const index = tracker.match(text, unfinished.length > 0);
     if (index !== undefined || tracker.last !== previous) postMessage({ epoch, index, heard: true,
         confident: tracker.confident, recovering: tracker.misses > 1 || tracker.pending !== null });
 }
 
-function dispatchCommand(text) {
-    pendingCommand = null;
-    postMessage({ epoch, action: navigate(text, tracker, layout) });
-    // The editor rebases the decoder, even on an ambiguous command.
-    epoch = null;
-}
 onmessage = ({ data: m }) => {
     try {
         if (m.wasm) {

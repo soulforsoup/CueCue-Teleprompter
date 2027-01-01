@@ -2,15 +2,20 @@
 // Deliberately small grammar. Never evaluate recognized text as a DOM selector.
 "use strict";
 
-function wakeRequest(text, han) {
+function commandText(text, han) {
     const clean = text.toLowerCase().replace(/[’']/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-    // TinyASR often transcribes the spoken name as "QQ".
+    return han ? clean.replace(/\s/g, "") : clean;
+}
+
+function wakeRequest(text, han) {
+    const clean = commandText(text, han);
+    // TinyASR sometimes merges the repeated syllable or writes it as one Q.
+    // Keep the greeting mandatory and consume the longest spelling first.
     const wake = han ? /(?:嘿|嗨|hey)\s*(?:q\s*q+|扣扣|球球|cue\s*cue)/g
-        : /\bhey (?:(?:cue|queue|q) (?:cue|queue|q)|qqq?|cuecue)\b/g;
+        : /\bhey (?:(?:cue|queue|q)(?: ?(?:cue|queue|q)){0,2}|cucu|cuckoo|computer)\b/g;
     const parts = clean.split(wake);
     if (parts.length === 1) return null;
-    const request = parts.at(-1).trim();
-    return han ? request.replace(/\s/g, "") : request;
+    return parts.at(-1).trim();
 }
 
 function countOf(text) {

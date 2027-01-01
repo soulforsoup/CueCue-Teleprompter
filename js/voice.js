@@ -244,8 +244,12 @@ function voiceControl(broadcast) {
     status.onclick = () => (live ? fallback() : (status.hidden = true));
     window.addEventListener("pagehide", stop);
     function label(text) {
-        const next = text + " · Use speed";
+        const mode = live?.ready ? (commands.checked ? "Commands on" : "Commands off") + " · " : "";
+        const next = text + " · " + mode + "Use speed";
         if (status.textContent !== next) status.textContent = next;
+    }
+    function showListening(s) {
+        label(s.playing ? "Listening" : commands.checked ? "Voice paused · Mic on" : "Voice paused");
     }
     function sync(s) {
         if (!s.ready || !s.words) return;
@@ -255,7 +259,7 @@ function voiceControl(broadcast) {
         s.lost = null;
         const listening = s.playing || commands.checked;
         s.stream.getAudioTracks()[0].enabled = listening;
-        label(s.playing ? "Listening" : listening ? "Voice paused · Mic on for commands" : "Voice paused");
+        showListening(s);
         const words = s.sent ? undefined : s.words;
         s.worker.postMessage({ words, layout: words && s.layout, commands: commands.checked,
             paused: !s.playing, language: words && voiceCode(s.language, words), index: s.index, epoch: s.epoch });
@@ -319,6 +323,13 @@ function voiceControl(broadcast) {
                 }
                 if (data.epoch !== s.epoch) return;
                 if (data.ack) return s.capture.port.postMessage({ epoch: s.epoch });
+                if (data.awaiting !== undefined && commands.checked) {
+                    clearTimeout(s.lost);
+                    s.lost = null;
+                    if (data.awaiting) label(s.playing ? "Say a command" : "Paused · Mic on · Say a command");
+                    else showListening(s);
+                    return;
+                }
                 if (data.action && commands.checked) {
                     const { index, playing, error } = data.action;
                     if (index !== undefined) {
